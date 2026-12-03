@@ -89,9 +89,15 @@ export async function GET(request: NextRequest) {
       response.cookies.delete(OAUTH_VERIFIER_COOKIE);
       return response;
     } catch (error) {
+      const prismaCode =
+        typeof error === "object" && error !== null && "code" in error &&
+        typeof error.code === "string"
+          ? error.code
+          : undefined;
       console.error("[Google OAuth] callback failed", {
         stage,
         errorName: error instanceof Error ? error.name : "unknown",
+        prismaCode,
       });
       // Return to the sign-in page without exposing provider responses or credentials.
     }
