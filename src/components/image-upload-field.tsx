@@ -1,0 +1,86 @@
+"use client";
+
+import { useRef, useState, type InputHTMLAttributes } from "react";
+import { ImagePlus, LoaderCircle, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
+
+type Props = Pick<InputHTMLAttributes<HTMLInputElement>, "id" | "aria-invalid" | "aria-describedby"> & {
+  tripId: string;
+  name: string;
+  defaultValue: string;
+  disabled?: boolean;
+};
+
+type UploadTicket = { imageUrl: string; uploadUrl: string };
+
+export function ImageUploadField({ tripId, name, defaultValue, disabled = false, id, ...inputAccessibility }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(defaultValue);
+  const [uploading, setUploading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function uploadFile(file: File) {
+    setMessage("");
+    setError("");
+
+    if (!ACCEPTED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+      setError("Use a JPG, PNG, WebP, GIF, or AVIF image.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError("Choose an image up to 4 MB.");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const ticketResponse = await fetch(`/api/trips/${encodeURIComponent(tripId)}/images`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type }),
+      });
+      const ticketBody = await ticketResponse.json().catch(() => null) as UploadTicket & { error?: string } | null;
+      if (!ticketResponse.ok || !ticketBody?.uploadUrl || !ticketBody.imageUrl) {
+        throw new Error(ticketBody?.error || "Could not prepare the upload.");
+      }
+
+      const uploadResponse = await fetch(ticketBody.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!uploadResponse.ok) throw new Error("Supabase could not save this image. Try a smaller file.");
+
+      setValue(ticketBody.imageUrl);
+      setMessage("Image uploaded. Save the form to keep it.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload this image.");
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  return <div className="image-upload-field">
+    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : "Image URL"} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
+    <div className="image-upload-actions">
+      <Input ref={fileInput} className="image-upload-native-input" type="file" accept="image/avif,image/gif,image/jpeg,image/png,image/webp" aria-label="Choose an image" disabled={disabled || uploading} onChange={(event) => {
+        const file = event.currentTarget.files?.[0];
+        if (file) void uploadFile(file);
+      }} />
+      <Button type="button" variant="outline" className="image-upload-button" disabled={disabled || uploading} onClick={() => fileInput.current?.click()}>
+        {uploading ? <LoaderCircle size={16} className="image-upload-spinner" /> : <ImagePlus size={16} />}
+        {uploading ? "Uploading…" : "Upload image"}
+      </Button>
+      {value && <Button type="button" variant="outline" className="image-remove-button" disabled={disabled || uploading} onClick={() => { setValue(""); setMessage(""); setError(""); }}><X size={16} />Remove image</Button>}
+      <span className="image-upload-limit">JPG, PNG, WebP, GIF or AVIF · up to 4 MB</span>
+    </div>
+    {message && <small className="image-upload-message" role="status">{message}</small>}
+    {error && <small className="image-upload-error" role="alert">{error}</small>}
+  </div>;
+}

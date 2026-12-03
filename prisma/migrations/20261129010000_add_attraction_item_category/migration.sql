@@ -1,0 +1,1 @@
+ALTER TYPE "ItemCategory" ADD VALUE 'ATTRACTION';

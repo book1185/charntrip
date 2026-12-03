@@ -1,26 +1,139 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles/workspace.css";
+@import "./styles/planner.css";
+@import "./styles/dialogs.css";
+@import "./styles/navigation.css";
+@import "./styles/budget.css";
+@import "./styles/polish.css";
+@import "./styles/loading.css";
+@import "./styles/document.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f5f1eb;
+  --foreground: #292a25;
+  --card: #fffdf9;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #c3441f;
+  --primary-foreground: #ffffff;
+  --secondary: #f8e9df;
+  --secondary-foreground: #693d2d;
+  --muted: #efebe5;
+  --muted-foreground: #716b63;
+  --accent: #e8eee7;
+  --accent-foreground: #3d5844;
+  --destructive: #a52d38;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fbefee;
+  --success: #3f7051;
+  --success-soft: #e8f0e9;
+  --warning: #89611e;
+  --warning-soft: #f7eedb;
+  --border: #e3dcd2;
+  --input: #c9c0b5;
+  --ring: #d35a36;
+  --shadow-color: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --tone-sage: #4e7157;
+  --tone-sage-soft: #e8efe8;
+  --tone-river: #526f88;
+  --tone-river-soft: #e8eef3;
+  --tone-amber: #98651e;
+  --tone-amber-soft: #f6eedc;
+  --tone-berry: #795d77;
+  --tone-berry-soft: #f0eaf0;
+  --chart-1: var(--primary);
+  --chart-2: var(--tone-amber);
+  --chart-3: var(--tone-sage);
+  --chart-4: var(--tone-river);
+  --chart-5: var(--tone-berry);
+  --radius: .75rem;
+  --radius-panel: 1.125rem;
+  --radius-media: 1.5rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --content-wide: 1320px;
+  --content-workspace: 1200px;
+  --content-planner: 1160px;
+  --type-page-title: clamp(34px, 4.3vw, 52px);
+  --type-section-title: clamp(22px, 2.6vw, 28px);
+  --type-body: 15px;
+  --type-meta: 13px;
+  --app-font: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --page-gutter: clamp(16px, 4vw, 44px);
+  --page-left: max(var(--page-gutter), env(safe-area-inset-left));
+  --page-right: max(var(--page-gutter), env(safe-area-inset-right));
+  --target: 44px;
 }
+html[lang="th"] { --app-font: var(--font-geist-sans), var(--font-kanit), sans-serif; }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-tone-sage: var(--tone-sage);
+  --color-tone-sage-soft: var(--tone-sage-soft);
+  --color-tone-river: var(--tone-river);
+  --color-tone-river-soft: var(--tone-river-soft);
+  --color-tone-amber: var(--tone-amber);
+  --color-tone-amber-soft: var(--tone-amber-soft);
+  --color-tone-berry: var(--tone-berry);
+  --color-tone-berry-soft: var(--tone-berry-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --font-sans: var(--app-font);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * { @apply border-border; }
+  html { @apply font-sans; }
+  body { @apply bg-background text-foreground; min-height: 100svh; }
+  :where(button, input, select, textarea) { font-family: inherit; }
+  :where(a[href], button:not(:disabled), summary, label[for], select:not(:disabled), option:not(:disabled), input:is([type="button"], [type="image"], [type="reset"], [type="submit"], [type="checkbox"], [type="radio"], [type="file"]):not(:disabled), [role="button"], [role="checkbox"], [role="link"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="radio"], [role="switch"], [role="tab"], [role="treeitem"]):not([aria-disabled="true"], [data-disabled]) {
+    @apply cursor-pointer;
   }
+  :where(button, a, summary, input, select, textarea):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  :where(svg) { flex-shrink: 0; }
+  a { color: inherit; text-decoration: none; }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

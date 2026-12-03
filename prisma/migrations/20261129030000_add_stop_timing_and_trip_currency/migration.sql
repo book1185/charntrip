@@ -1,0 +1,6 @@
+ALTER TABLE "Trip" ADD COLUMN "currency" TEXT NOT NULL DEFAULT 'USD';
+
+ALTER TABLE "ItineraryItem"
+  ADD COLUMN "endDayOffset" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN "startTimeZone" TEXT,
+  ADD COLUMN "endTimeZone" TEXT;

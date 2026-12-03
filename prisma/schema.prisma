@@ -1,0 +1,442 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPERADMIN
+  ADMIN
+  USER
+  VIEWER
+}
+
+enum ItemCategory {
+  ACTIVITY
+  ATTRACTION
+  FOOD
+  TRANSPORT
+  NOTE
+  OTHER
+}
+
+enum TransportMode {
+  WALKING
+  BICYCLE
+  SCOOTER
+  MOTORCYCLE
+  AUTO_RICKSHAW
+  CAR
+  TAXI
+  RIDESHARE
+  BUS
+  COACH
+  SHUTTLE
+  TRAIN
+  HIGH_SPEED_TRAIN
+  SUBWAY
+  TRAM
+  FERRY
+  BOAT
+  WATER_TAXI
+  FLIGHT
+  HELICOPTER
+  CABLE_CAR
+  OTHER
+}
+
+enum AttendanceMode {
+  FOLLOW_DAY
+  SELECTED
+}
+
+enum BookingKind {
+  STAY
+  RENTAL
+  PASS
+}
+
+enum BookingIcon {
+  BED_DOUBLE
+  CAR_FRONT
+  TICKET
+  PLANE
+  TRAIN
+  BUS
+  SHIP
+  HOTEL
+  HOUSE
+  MAP_PIN
+  BIKE
+  CAR_TAXI_FRONT
+  TRAM
+  CABLE_CAR
+  HELICOPTER
+  SAILBOAT
+  FOOTPRINTS
+  BUILDING_2
+  TENT
+  CARAVAN
+  LUGGAGE
+  COMPASS
+  PARKING_CIRCLE
+  UTENSILS_CROSSED
+  LANDMARK
+  CAMERA
+  MOUNTAIN
+  SHOPPING_BAG
+  BRIEFCASE_BUSINESS
+  TICKET_CHECK
+  TREE_PALM
+  WAVES
+  BACKPACK
+}
+
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+}
+
+enum MoneyCategory {
+  LODGING
+  TRANSPORT
+  FOOD
+  ACTIVITIES
+  OTHER
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum CostSplitMode {
+  EQUAL
+  CUSTOM
+  UNASSIGNED
+}
+
+enum CostScope {
+  SHARED
+  PERSONAL
+  REFERENCE
+}
+
+enum CostStage {
+  ESTIMATE
+  ACTUAL
+}
+
+enum AttachmentOwnerType {
+  TRIP
+  STOP
+  BOOKING
+  COST
+}
+
+model User {
+  id          String      @id
+  email       String      @unique
+  name        String
+  picture     String?
+  role        UserRole    @default(USER)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  ownedTrips  Trip[]      @relation("TripOwner")
+  sharedTrips TripShare[]
+}
+
+model Trip {
+  id            String           @id @default(cuid())
+  title         String
+  location      String?
+  currency      String           @default("USD")
+  startsOn      DateTime?        @db.Date
+  endsOn        DateTime?        @db.Date
+  coverImageUrl String?
+  ownerId       String
+  owner         User             @relation("TripOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  publicLink    TripPublicLink?
+  shares        TripShare[]
+  days          TripDay[]
+  travelers     Traveler[]
+  items         ItineraryItem[]
+  bookings      Booking[]
+  moneyEntries  MoneyEntry[]
+  attachments   TripAttachment[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([ownerId, createdAt])
+}
+
+model TripAttachment {
+  id          String              @id @default(cuid())
+  tripId      String
+  ownerType   AttachmentOwnerType
+  ownerId     String
+  fileName    String
+  name        String
+  contentType String
+  sizeBytes   Int
+  position    Int                 @default(0)
+  trip        Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt   DateTime            @default(now())
+
+  @@unique([tripId, fileName])
+  @@index([tripId, ownerType, ownerId, position])
+}
+
+model TripShare {
+  tripId    String
+  userId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([tripId, userId])
+  @@index([userId])
+}
+
+model TripDay {
+  id           String          @id @default(cuid())
+  tripId       String
+  date         DateTime        @db.Date
+  title        String?
+  route        String?
+  position     Int             @default(0)
+  trip         Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  attendances  DayAttendance[]
+  items        ItineraryItem[]
+  bookingDays  BookingDay[]
+  moneyEntries MoneyEntry[]
+  createdAt    DateTime        @default(now())
+
+  @@unique([tripId, date])
+  @@index([tripId, date])
+}
+
+model Traveler {
+  id             String              @id @default(cuid())
+  tripId         String
+  name           String
+  email          String?
+  color          String              @default("#7886c7")
+  position       Int                 @default(0)
+  trip           Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  attendances    DayAttendance[]
+  itemSelections ItemTraveler[]
+  bookings       BookingTraveler[]
+  moneyShares    MoneyEntryShare[]
+  moneyPaid      MoneyEntry[]        @relation("MoneyEntryPayer")
+  moneyPayments  MoneyEntryPayment[] @relation("MoneyEntryPaymentPayer")
+  createdAt      DateTime            @default(now())
+
+  @@index([tripId, position])
+}
+
+model DayAttendance {
+  dayId      String
+  travelerId String
+  day        TripDay  @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  traveler   Traveler @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  @@id([dayId, travelerId])
+  @@index([travelerId])
+}
+
+model ItineraryItem {
+  id                 String              @id @default(cuid())
+  tripId             String
+  dayId              String
+  title              String
+  category           ItemCategory        @default(ACTIVITY)
+  icon               BookingIcon?
+  startTime          String?
+  endTime            String?
+  endDayOffset       Int                 @default(0)
+  startTimeZone      String?
+  endTimeZone        String?
+  location           String?
+  googleMapsUrl      String?
+  origin             String?
+  destination        String?
+  transportMode      TransportMode?
+  transportModeOther String?
+  notes              String?
+  imageUrl           String?
+  attendanceMode     AttendanceMode      @default(FOLLOW_DAY)
+  transportBookingId String?
+  transportBooking   Booking?            @relation("TransportUsage", fields: [transportBookingId], references: [id], onDelete: SetNull)
+  position           Int                 @default(0)
+  trip               Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  day                TripDay             @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  participants       ItemTraveler[]
+  links              ItineraryItemLink[]
+  moneyEntries       MoneyEntry[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([dayId, position])
+  @@index([tripId])
+  @@index([transportBookingId])
+}
+
+model ItemTraveler {
+  itemId     String
+  travelerId String
+  item       ItineraryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  traveler   Traveler      @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, travelerId])
+  @@index([travelerId])
+}
+
+model ItineraryItemLink {
+  id       String        @id @default(cuid())
+  itemId   String
+  label    String
+  url      String
+  position Int           @default(0)
+  item     ItineraryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, position])
+}
+
+model Booking {
+  id             String            @id @default(cuid())
+  tripId         String
+  kind           BookingKind
+  icon           BookingIcon?
+  status         BookingStatus     @default(ACTIVE)
+  title          String
+  vendor         String?
+  location       String?
+  googleMapsUrl  String?
+  imageUrl       String?
+  startDate      DateTime          @db.Date
+  endDate        DateTime          @db.Date
+  startTime      String?
+  endTime        String?
+  billableDays   Int?
+  notes          String?
+  trip           Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  days           BookingDay[]
+  participants   BookingTraveler[]
+  moneyEntries   MoneyEntry[]
+  links          BookingLink[]
+  transportStops ItineraryItem[]   @relation("TransportUsage")
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([tripId, status, startDate])
+}
+
+model BookingDay {
+  bookingId String
+  dayId     String
+  position  Int     @default(0)
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  day       TripDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@id([bookingId, dayId])
+  @@index([dayId, position])
+}
+
+model BookingTraveler {
+  bookingId  String
+  travelerId String
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  traveler   Traveler @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  @@id([bookingId, travelerId])
+  @@index([travelerId])
+}
+
+model BookingLink {
+  id        String  @id @default(cuid())
+  bookingId String
+  label     String
+  url       String
+  position  Int     @default(0)
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, position])
+}
+
+model MoneyEntry {
+  id             String              @id @default(cuid())
+  tripId         String
+  dayId          String?
+  bookingId      String?
+  itemId         String?
+  title          String
+  category       MoneyCategory       @default(OTHER)
+  unitPrice      Decimal?            @db.Decimal(12, 2)
+  amount         Decimal             @db.Decimal(12, 2)
+  currency       String              @default("USD")
+  scope          CostScope           @default(SHARED)
+  stage          CostStage           @default(ACTUAL)
+  splitMode      CostSplitMode       @default(EQUAL)
+  paymentStatus  PaymentStatus       @default(UNPAID)
+  payerId        String?
+  followsContext Boolean             @default(false)
+  position       Int                 @default(0)
+  trip           Trip                @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  day            TripDay?            @relation(fields: [dayId], references: [id], onDelete: SetNull)
+  booking        Booking?            @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  item           ItineraryItem?      @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  payer          Traveler?           @relation("MoneyEntryPayer", fields: [payerId], references: [id], onDelete: SetNull)
+  shares         MoneyEntryShare[]
+  payments       MoneyEntryPayment[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([tripId, category, paymentStatus])
+  @@index([dayId, position])
+  @@index([bookingId, position])
+  @@index([itemId, position])
+  @@index([payerId])
+}
+
+model MoneyEntryShare {
+  entryId    String
+  travelerId String
+  amount     Decimal    @db.Decimal(12, 2)
+  entry      MoneyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  traveler   Traveler   @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, travelerId])
+  @@index([travelerId])
+}
+
+model MoneyEntryPayment {
+  id        String     @id @default(cuid())
+  entryId   String
+  payerId   String?
+  amount    Decimal    @db.Decimal(12, 2)
+  paidAt    DateTime?  @db.Date
+  note      String?
+  entry     MoneyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  payer     Traveler?  @relation("MoneyEntryPaymentPayer", fields: [payerId], references: [id], onDelete: SetNull)
+  createdAt DateTime   @default(now())
+
+  @@index([entryId, paidAt])
+  @@index([payerId])
+}
+
+// One revocable, unguessable public reader link per trip.
+model TripPublicLink {
+  tripId             String   @id
+  token              String   @unique
+  expiresAt          DateTime?
+  includeCosts       Boolean  @default(false)
+  includeAttachments Boolean  @default(true)
+  trip               Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}

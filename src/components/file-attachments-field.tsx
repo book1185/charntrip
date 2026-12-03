@@ -1,0 +1,437 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, File, FileSpreadsheet, FileText, FileType, FolderArchive, Image as ImageIcon, LoaderCircle, Paperclip, Plus, Presentation, Trash2 } from "lucide-react";
+import { AppDialog } from "@/components/ui/app-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { isTripImageType, MAX_TRIP_FILE_BYTES, tripFileContentType, TRIP_FILE_ACCEPT, TRIP_FILE_TYPES, TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
+import type { AttachmentRecord, LinkRecord } from "@/app/trips/[tripId]/types";
+
+type DraftAttachment = AttachmentRecord & { staged?: boolean; previewUrl?: string };
+type UploadTicket = { fileName: string; fileUrl: string; uploadUrl: string; contentType: string; sizeBytes: number; error?: string };
+
+type Props = {
+  tripId: string;
+  name?: string;
+  defaultValue: AttachmentRecord[];
+  disabled?: boolean;
+  onUploadingChange?: (busy: boolean) => void;
+};
+
+function formatBytes(size: number) {
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(size >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+}
+
+function attachmentFormat(type: string) {
+  return TRIP_FILE_TYPES[type as keyof typeof TRIP_FILE_TYPES]?.toUpperCase() ?? "FILE";
+}
+
+function canPreviewPhoto(contentType: string) {
+  return Object.hasOwn(TRIP_IMAGE_TYPES, contentType);
+}
+
+const fileIcons = {
+  pdf: FileType,
+  document: FileText,
+  spreadsheet: FileSpreadsheet,
+  presentation: Presentation,
+  calendar: CalendarDays,
+  archive: FolderArchive,
+  image: ImageIcon,
+  file: File,
+};
+
+function fileKind(type: string): keyof typeof fileIcons {
+  if (isTripImageType(type)) return "image";
+  switch (attachmentFormat(type)) {
+    case "PDF": return "pdf";
+    case "DOC": case "DOCX": case "TXT": return "document";
+    case "XLS": case "XLSX": case "CSV": return "spreadsheet";
+    case "PPT": case "PPTX": return "presentation";
+    case "ICS": return "calendar";
+    case "ZIP": return "archive";
+    default: return "file";
+  }
+}
+
+function FileArtwork({ contentType, className }: { contentType: string; className: string }) {
+  const kind = fileKind(contentType);
+  const Icon = fileIcons[kind];
+  return <span className={className} data-file-kind={kind}><Icon size={18} aria-hidden="true" /></span>;
+}
+
+function initialAttachmentName(name: string) {
+  const trimmed = name.trim();
+  if (trimmed.length <= 180) return trimmed || "File";
+  const extensionStart = trimmed.lastIndexOf(".");
+  const extension = extensionStart > 0 && trimmed.length - extensionStart <= 12 ? trimmed.slice(extensionStart) : "";
+  return extension ? `${trimmed.slice(0, 180 - extension.length)}${extension}` : trimmed.slice(0, 180);
+}
+
+function uniqueAttachmentName(name: string, usedNames: Set<string>) {
+  const label = initialAttachmentName(name);
+  if (!usedNames.has(label.toLowerCase())) return label;
+
+  const extensionStart = label.lastIndexOf(".");
+  const extension = extensionStart > 0 && label.length - extensionStart <= 12 ? label.slice(extensionStart) : "";
+  const base = extension ? label.slice(0, extensionStart) : label;
+  for (let number = 2; ; number += 1) {
+    const suffix = ` (${number})`;
+    const candidate = `${base.slice(0, Math.max(1, 180 - suffix.length - extension.length))}${suffix}${extension}`;
+    if (!usedNames.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+function PrivateAttachmentImage({ src, onError, loading = "lazy" }: { src: string; onError: () => void; loading?: "eager" | "lazy" }) {
+  // This endpoint is private and authenticated, and staged previews use blob URLs.
+  function handleImage(image: HTMLImageElement | null) {
+    // The image may have already failed by the time React attaches the event handler.
+    if (image?.currentSrc && image.complete && !image.naturalWidth) onError();
+  }
+
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img ref={handleImage} src={src} alt="" loading={loading} onError={onError} />;
+}
+
+function AttachmentArtwork({ attachment }: { attachment: DraftAttachment }) {
+  const [broken, setBroken] = useState(false);
+  if (canPreviewPhoto(attachment.contentType)) {
+    return <span className="file-attachment-artwork is-image">
+      <ImageIcon className="file-attachment-image-placeholder" size={18} aria-hidden="true" />
+      {!broken && <PrivateAttachmentImage src={attachment.previewUrl ?? attachment.url} loading={attachment.staged ? "eager" : "lazy"} onError={() => setBroken(true)} />}
+    </span>;
+  }
+  return <FileArtwork contentType={attachment.contentType} className="file-attachment-artwork" />;
+}
+
+export function FileAttachmentsField({ tripId, name = "attachments", defaultValue, disabled = false, onUploadingChange }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pickerHintId = useId();
+  const uploadedNames = useRef(new Set<string>());
+  const previewUrls = useRef(new Set<string>());
+  const [attachments, setAttachments] = useState<DraftAttachment[]>(defaultValue);
+  const [uploadProgress, setUploadProgress] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => () => {
+    for (const url of previewUrls.current) URL.revokeObjectURL(url);
+    for (const fileName of uploadedNames.current) {
+      void fetch(`/api/trips/${encodeURIComponent(tripId)}/files/${encodeURIComponent(fileName)}`, { method: "DELETE", keepalive: true }).catch(() => {});
+    }
+  }, [tripId]);
+
+  async function uploadFiles(files: FileList | File[]) {
+    const selected = [...files];
+    const usedNames = new Set(attachments.map(({ name }) => name.trim().toLowerCase()));
+    setError("");
+    if (selected.length + attachments.length > 30) {
+      setError("Keep up to 30 files on one trip item.");
+      return;
+    }
+
+    onUploadingChange?.(true);
+    for (const [index, file] of selected.entries()) {
+      const contentType = tripFileContentType(file);
+      if (!contentType) {
+        setError(`${file.name}: choose a photo, PDF, Word, Excel, PowerPoint, text, calendar or ZIP file.`);
+        continue;
+      }
+      if (!file.size || file.size > MAX_TRIP_FILE_BYTES) {
+        setError(`${file.name}: choose a file up to 15 MB.`);
+        continue;
+      }
+
+      setUploadProgress(`Uploading ${index + 1} of ${selected.length}…`);
+      try {
+        const ticketResponse = await fetch(`/api/trips/${encodeURIComponent(tripId)}/files`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentType, sizeBytes: file.size }),
+        });
+        const ticketBody = await ticketResponse.json().catch(() => null) as UploadTicket | null;
+        if (!ticketResponse.ok || !ticketBody?.uploadUrl || !ticketBody.fileUrl || !ticketBody.fileName) {
+          throw new Error(ticketBody?.error || "Could not prepare this upload.");
+        }
+
+        const uploadResponse = await fetch(ticketBody.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": contentType },
+          body: file,
+        });
+        if (!uploadResponse.ok) throw new Error("Storage could not save this file. Try again.");
+
+        const previewUrl = isTripImageType(contentType) ? URL.createObjectURL(file) : undefined;
+        if (previewUrl) previewUrls.current.add(previewUrl);
+        uploadedNames.current.add(ticketBody.fileName);
+        const label = uniqueAttachmentName(file.name, usedNames);
+        usedNames.add(label.toLowerCase());
+        setAttachments((current) => [...current, {
+          fileName: ticketBody.fileName,
+          name: label,
+          url: ticketBody.fileUrl,
+          contentType,
+          sizeBytes: file.size,
+          position: current.length,
+          staged: true,
+          previewUrl,
+        }]);
+      } catch (uploadError) {
+        setError(uploadError instanceof Error ? uploadError.message : "Could not upload this file.");
+      }
+    }
+
+    setUploadProgress("");
+    onUploadingChange?.(false);
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  function removeAttachment(fileName: string) {
+    const removed = attachments.find((attachment) => attachment.fileName === fileName);
+    if (!removed) return;
+    setAttachments((current) => current.filter((attachment) => attachment.fileName !== fileName).map((attachment, position) => ({ ...attachment, position })));
+    if (removed.staged) {
+      void fetch(`/api/trips/${encodeURIComponent(tripId)}/files/${encodeURIComponent(fileName)}`, { method: "DELETE", keepalive: true })
+        .then((response) => { if (response.ok || response.status === 404) uploadedNames.current.delete(fileName); })
+        .catch(() => {});
+    }
+    if (removed.previewUrl) {
+      URL.revokeObjectURL(removed.previewUrl);
+      previewUrls.current.delete(removed.previewUrl);
+    }
+  }
+
+  function renameAttachment(fileName: string, name: string) {
+    setAttachments((current) => current.map((attachment) => attachment.fileName === fileName ? { ...attachment, name } : attachment));
+  }
+
+  const fileData = attachments.map(({ fileName, name: fileNameLabel, contentType, sizeBytes, position }) => ({
+    fileName,
+    name: fileNameLabel,
+    contentType,
+    sizeBytes,
+    position,
+  }));
+  const busy = Boolean(uploadProgress);
+
+  return <section className="file-attachments-field" aria-label="Attachments">
+    <Input ref={fileInput} className="file-attachments-native-input" type="file" multiple accept={TRIP_FILE_ACCEPT} aria-label="Choose files to attach" disabled={disabled || busy} onChange={(event) => {
+      const files = event.currentTarget.files;
+      if (files?.length) void uploadFiles(files);
+    }} />
+    <div className={`file-dropzone${dragging ? " is-dragging" : ""}`} onDragEnter={(event) => { event.preventDefault(); if (!disabled && !busy) setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => {
+      if (event.currentTarget === event.target) setDragging(false);
+    }} onDrop={(event) => {
+      event.preventDefault();
+      setDragging(false);
+      if (!disabled && !busy && event.dataTransfer.files.length) void uploadFiles(event.dataTransfer.files);
+    }}>
+      <Button type="button" variant="ghost" className="file-picker-button" aria-label="Attach files" aria-describedby={pickerHintId}
+        disabled={disabled || busy} onClick={() => fileInput.current?.click()}>
+        <Paperclip className="file-picker-icon" aria-hidden="true" />
+        <span className="file-dropzone-copy">
+          <strong>Attach files</strong>
+          <span id={pickerHintId}>Photos, PDFs, and other files · up to 15 MB each</span>
+        </span>
+        {busy ? <LoaderCircle className="image-upload-spinner" aria-hidden="true" /> : <Plus aria-hidden="true" />}
+      </Button>
+    </div>
+    {busy && <p className="field-hint" role="status">{uploadProgress}</p>}
+    {attachments.length > 0 && <p className="file-attachments-hint">Edit names below; duplicate names get a number. Formats stay visible in the itinerary.</p>}
+    {attachments.length > 0 && <ul className="file-attachment-list">
+      {attachments.map((attachment) => <li className="file-attachment-row" key={attachment.fileName}>
+        <AttachmentArtwork attachment={attachment} />
+        <span className="file-attachment-copy">
+          {disabled
+            ? <strong title={attachment.name}>{attachment.name}</strong>
+            : <Input className="file-attachment-label" aria-label={`Display name for ${attachment.name}`} title={attachment.name} required maxLength={180} value={attachment.name} onChange={(event) => renameAttachment(attachment.fileName, event.currentTarget.value)} />}
+          <small><span className="file-format-label">{attachmentFormat(attachment.contentType)}</span> · {formatBytes(attachment.sizeBytes)}{attachment.staged ? " · Ready to save" : ""}</small>
+        </span>
+        <span className="file-attachment-actions">
+          {!attachment.staged && <a className="file-attachment-open" href={attachment.url} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`}><ExternalLink size={16} /></a>}
+          <Button type="button" variant="ghost" size="icon" className="file-attachment-remove" aria-label={`Remove ${attachment.name}`} disabled={disabled || busy} onClick={() => removeAttachment(attachment.fileName)}><Trash2 size={16} /></Button>
+        </span>
+      </li>)}
+    </ul>}
+    {error && <p className="file-attachments-error" role="alert">{error}</p>}
+    <input type="hidden" name={name} value={JSON.stringify(fileData)} data-uploading={busy ? "true" : "false"} />
+  </section>;
+}
+
+type FileResource = {
+  key: string;
+  name: string;
+  url: string;
+  contentType: string;
+  sizeBytes?: number;
+};
+
+function savedFileResource({ fileName, name, url, contentType, sizeBytes }: AttachmentRecord): FileResource {
+  return { key: fileName, name, url, contentType, sizeBytes };
+}
+
+function linkedFileResource(url: string, key: string, label?: string): FileResource {
+  let fileName = "";
+  try {
+    const path = new URL(url, "https://elsewhere.invalid").pathname;
+    fileName = decodeURIComponent(path.split("/").at(-1) ?? "");
+  } catch {
+    // Keep the saved link available even when its path cannot supply a filename.
+  }
+  const contentType = fileName.includes(".") ? tripFileContentType({ name: fileName, type: "" }) : "";
+  return { key, name: label || fileName, url, contentType };
+}
+
+function FileLinks({ files, thai = false }: { files: FileResource[]; thai?: boolean }) {
+  if (!files.length) return null;
+  return <div className="attached-files">
+    {files.map(({ key, name, url, contentType, sizeBytes }) => {
+      const linked = sizeBytes === undefined;
+      const opensInBrowser = linked || contentType === "application/pdf" || isTripImageType(contentType);
+      const ActionIcon = opensInBrowser ? ExternalLink : Download;
+      const action = linked ? (thai ? "เปิดลิงก์" : "Open link")
+        : opensInBrowser ? (thai ? "เปิดดู" : "View") : (thai ? "ดาวน์โหลด" : "Download");
+      return <a className="attached-file-link" key={key} href={url} target="_blank" rel="noreferrer">
+        {canPreviewPhoto(contentType)
+          ? <AttachedFilePreview key={url} src={url} />
+          : <FileArtwork contentType={contentType} className="attached-file-artwork" />}
+        <span className="attached-file-copy">
+          <strong title={name}>{name}</strong>
+          <small>
+            <span className="file-format-label">{attachmentFormat(contentType)}</span>
+            <span>{linked ? (thai ? "ลิงก์ไฟล์" : "File link") : formatBytes(sizeBytes)}</span>
+          </small>
+        </span>
+        <span className="attached-file-action"><span>{action}</span><ActionIcon size={14} aria-hidden="true" /></span>
+      </a>;
+    })}
+  </div>;
+}
+
+export function AttachedFiles({ attachments }: { attachments: AttachmentRecord[] }) {
+  return <FileLinks files={attachments.map(savedFileResource)} />;
+}
+
+function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean }) {
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const currentIndex = photos.findIndex(({ key }) => key === activeKey);
+  const current = photos[currentIndex];
+  const photosLabel = thai ? "รูปภาพ" : "Photos";
+  const photoLabel = thai ? "รูปภาพ" : "Photo";
+  const unavailable = thai ? "แสดงตัวอย่างไม่ได้" : "Preview unavailable";
+  const nextLabel = thai ? "รูปถัดไป" : "Next photo";
+  const previousLabel = thai ? "รูปก่อนหน้า" : "Previous photo";
+
+  function movePhoto(step: number) {
+    const next = photos[currentIndex + step];
+    if (next) setActiveKey(next.key);
+  }
+
+  return <Dialog open={Boolean(current)} onOpenChange={(open) => { if (!open) setActiveKey(null); }}>
+    <div className="timeline-photos">
+      <h5>{photosLabel} {photos.length > 1 && <span className="timeline-file-count">({photos.length})</span>}</h5>
+      <ul className="timeline-photo-grid" role="list" aria-label={photosLabel}>
+        {photos.map(({ key, name, url }) => {
+          const label = key === "cover" ? (thai ? "ดูรูปภาพ" : "View photo")
+            : (thai ? `ดูรูป ${name}` : `View ${name}`);
+          return <li key={key}>
+            <button className="timeline-photo-trigger" type="button" aria-haspopup="dialog"
+              aria-label={label}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setActiveKey(key);
+              }}>
+              <AttachedFilePreview key={url} src={url} fallbackLabel={unavailable} />
+              {key !== "cover" && <span className="timeline-photo-caption">{name}</span>}
+            </button>
+          </li>;
+        })}
+      </ul>
+    </div>
+    {current && <AppDialog className="timeline-photo-dialog"
+      title={current.key === "cover" ? photoLabel : current.name}
+      closeLabel={thai ? "ปิดรูปภาพ" : "Close photo"}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          movePhoto(event.key === "ArrowLeft" ? -1 : 1);
+        }
+      }}>
+      <div className="app-dialog-body timeline-photo-viewer">
+        <AttachedFilePreview key={current.url} src={current.url} loading="eager" fallbackLabel={unavailable} />
+      </div>
+      <div className="app-dialog-footer">
+        {photos.length > 1 && <div className="timeline-photo-controls">
+          <Button variant="ghost" size="icon" type="button" aria-label={previousLabel} disabled={currentIndex === 0} onClick={() => movePhoto(-1)}>
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <span role="status">{currentIndex + 1} / {photos.length}</span>
+          <Button variant="ghost" size="icon" type="button" aria-label={nextLabel} disabled={currentIndex === photos.length - 1} onClick={() => movePhoto(1)}>
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>}
+        <Button variant="outline" className="timeline-photo-original" asChild>
+          <a href={current.url} target="_blank" rel="noreferrer">
+            {thai ? "เปิดรูปต้นฉบับ" : "Open original"}<ExternalLink aria-hidden="true" />
+          </a>
+        </Button>
+      </div>
+    </AppDialog>}
+  </Dialog>;
+}
+
+export function TimelineResources({ attachments, imageUrl, links, thai }: {
+  attachments: AttachmentRecord[];
+  imageUrl: string | null;
+  links: LinkRecord[];
+  thai: boolean;
+}) {
+  // The stop's image is its own visual, while every uploaded file belongs in
+  // Attachments even when that file is itself an image.
+  const resources = attachments.map(savedFileResource);
+  const webLinks: LinkRecord[] = [];
+  for (const link of links) {
+    const resource = linkedFileResource(link.url, `link-${link.id}`, link.label);
+    if (!resource.contentType) webLinks.push(link);
+    else resources.push(resource);
+  }
+
+  // Image attachments stay in the file list instead of becoming gallery tiles.
+  const photos = imageUrl ? [linkedFileResource(imageUrl, "cover")] : [];
+  const files = resources;
+  const formats = [...new Set(files.map(({ contentType }) => attachmentFormat(contentType)))];
+  const extraFormats = formats.length - 3;
+  return <>
+    {photos.length > 0 && <PhotoGallery photos={photos} thai={thai} />}
+    {webLinks.length > 0 && <div className="timeline-links">
+      {webLinks.map(({ id, url, label }) => (
+        <a className="inline-action-link" key={id} href={url} target="_blank" rel="noreferrer"><span>{label}</span><ExternalLink size={13} aria-hidden="true" /></a>
+      ))}
+    </div>}
+    {files.length > 0 && <details className="timeline-files">
+      <summary>
+        <Paperclip size={16} aria-hidden="true" />
+        <span className="timeline-file-summary">
+          <span>{thai ? "ไฟล์แนบ" : "Attachments"} <span className="timeline-file-count">({files.length})</span></span>
+          <small>{formats.slice(0, 3).join(" · ")}{extraFormats > 0 && ` · +${extraFormats}`}</small>
+        </span>
+        <ChevronDown className="details-chevron" aria-hidden="true" />
+      </summary>
+      <FileLinks files={files} thai={thai} />
+    </details>}
+  </>;
+}
+
+function AttachedFilePreview({ src, fallbackLabel, loading }: { src: string; fallbackLabel?: string; loading?: "eager" | "lazy" }) {
+  const [broken, setBroken] = useState(false);
+  return <span className="attached-file-preview">
+    <span className="attachment-preview-placeholder" aria-hidden={loading !== "eager"}>
+      <ImageIcon size={17} aria-hidden="true" />
+      {broken && fallbackLabel && <span>{fallbackLabel}</span>}
+    </span>
+    {!broken && <PrivateAttachmentImage src={src} loading={loading} onError={() => setBroken(true)} />}
+  </span>;
+}
