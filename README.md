@@ -66,7 +66,12 @@ connection URLs. The local certificate file stays ignored by Git.
 For serverless deployments such as Vercel, set `DATABASE_CA_CERT_BASE64` to the
 single-line base64 encoding of `supabase-ca.crt`. The Prisma adapter uses that
 certificate directly and does not need to read the local file at runtime.
-Generate the value with `base64 < supabase-ca.crt | tr -d '\n'`.
+Generate the value with `base64 < supabase-ca.crt | tr -d '\n'`, or paste the
+contents of the PEM file directly into the variable. In Vercel, apply the
+variable to the Production environment and redeploy. If the callback log
+reports `DB_CA_INVALID`, replace the value with the certificate contents or
+the command output. If it reports `DB_URL_MISSING` or `DB_URL_INVALID`, check
+the Production `DATABASE_URL`.
 
 The server-only Prisma client is in `src/lib/prisma.ts`. Call
 `getPrismaClient()` from a Server Component, Route Handler, or Server Action.

@@ -1,7 +1,7 @@
 import "server-only";
 
+import { createSecureContext } from "node:tls";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Pool } from "pg";
 
 import { PrismaClient } from "@/generated/prisma/client";
 
@@ -11,37 +11,61 @@ const globalForPrisma = globalThis as typeof globalThis & {
 };
 
 function createPrismaAdapter(connectionString: string) {
-  const caBase64 = process.env.DATABASE_CA_CERT_BASE64?.replace(/\s+/g, "");
+  const caValue = process.env.DATABASE_CA_CERT_BASE64?.trim();
 
-  if (!caBase64) {
+  if (!caValue) {
     return new PrismaPg({ connectionString });
   }
 
-  const ca = Buffer.from(caBase64, "base64").toString("utf8");
-  if (!ca.trimStart().startsWith("-----BEGIN CERTIFICATE-----")) {
-    throw new Error("DATABASE_CA_CERT_BASE64 must contain a base64-encoded PEM certificate.");
+  const pemHeader = "-----BEGIN CERTIFICATE-----";
+  const ca = caValue.startsWith(pemHeader)
+    ? caValue.replace(/\\n/g, "\n")
+    : Buffer.from(caValue.replace(/\s+/g, ""), "base64").toString("utf8").trim();
+
+  try {
+    if (!ca.startsWith(pemHeader)) throw new Error("Missing PEM header.");
+    createSecureContext({ ca });
+  } catch {
+    throw Object.assign(new Error("Set DATABASE_CA_CERT_BASE64 to the Supabase CA PEM or its base64 encoding."), {
+      code: "DB_CA_INVALID",
+    });
   }
 
-  const url = new URL(connectionString);
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+    if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
+      throw new Error("Unsupported database protocol.");
+    }
+  } catch {
+    throw Object.assign(new Error("Set DATABASE_URL to a PostgreSQL connection URL."), {
+      code: "DB_URL_INVALID",
+    });
+  }
+
+  if (url.searchParams.has("sslcert") || url.searchParams.has("sslkey")) {
+    throw Object.assign(new Error("The inline database CA cannot be combined with client certificate files."), {
+      code: "DB_TLS_CLIENT_FILES",
+    });
+  }
+
   for (const parameter of ["ssl", "sslrootcert", "sslmode"]) {
     url.searchParams.delete(parameter);
   }
 
-  const pool = new Pool({
+  return new PrismaPg({
     connectionString: url.toString(),
     ssl: { ca, rejectUnauthorized: true },
   });
-
-  return new PrismaPg(pool, { disposeExternalPool: true });
 }
 
 export function getPrismaClient() {
   const connectionString = process.env.DATABASE_URL;
 
   if (!connectionString) {
-    throw new Error(
-      "Add DATABASE_URL to .env.local before using Prisma. See .env.example for the Supabase connection format.",
-    );
+    throw Object.assign(new Error("Set DATABASE_URL before using Prisma."), {
+      code: "DB_URL_MISSING",
+    });
   }
 
   // A regenerated client can replace the constructor during Next.js hot reload.
