@@ -478,7 +478,17 @@
   height: 32px;
   color: var(--primary);
 }
-.trips-library .trip-row-destination { margin: 7px 0 0; }
+.trips-library .trip-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-block-start: var(--space-2);
+  min-block-size: 1.5rem;
+}
+.trips-library .trip-row-destination { align-items: center; margin: 0; }
+.trips-library .trip-row-meta .trip-detail-line { align-items: center; }
+.trips-library .trip-row-meta .trip-detail-line svg { margin-top: 0; }
 .trips-library .trip-share-trigger[data-slot="button"] {
   position: absolute;
   inset-block-start: 10px;

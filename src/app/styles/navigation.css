@@ -127,8 +127,19 @@
 .workspace-navigation .navigation-link:is([aria-current], :hover, :focus-visible)::after { opacity: 1; transform: scaleX(1); }
 .workspace-navigation .navigation-link[aria-current]:is(:hover, :focus-visible) { color: var(--primary); }
 .language-select-trigger { width: auto; min-width: 90px; }
-.app-header-actions .language-select-trigger, .app-header-actions .public-signin { border-color: var(--border); border-radius: 999px; background: var(--card); }
-.app-header-actions .public-signin:hover { background: var(--secondary); }
+.app-header-actions :is(.language-select-trigger, .public-signin) {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.app-header-actions .language-select-trigger:is(:hover, :active, [data-state="open"]),
+.app-header-actions .public-signin:is(:hover, :active) {
+  border-color: var(--input);
+  background: var(--secondary);
+}
 
 .app-header .account-trigger {
   min-width: var(--target);

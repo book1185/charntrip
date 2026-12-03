@@ -100,8 +100,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                   <strong>{trip.title}</strong>
                   <span className="trip-row-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
                 </span>
-                {!trip.location && !canCreate && <span className="trip-detail-line">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>}
-                {(dates || days > 0 || travelers > 0) && (
+                {(dates || days > 0) && (
                   <span className="trip-row-summary">
                     {dates && <span className="trip-row-dates">
                       <CalendarDays size={16} aria-hidden="true" />
@@ -111,15 +110,23 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                       <ListChecks size={14} aria-hidden="true" />
                       {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
                     </span>}
-                    {travelers > 0 && <span className="trip-row-travelers">
-                      <UsersRound size={14} aria-hidden="true" />
-                      {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
-                    </span>}
                   </span>
                 )}
               </span>
             </Link>
-            {trip.location && <span className="trip-row-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={trip.location} locale={locale} /></span>}
+            <div className="trip-row-meta">
+              {trip.location ? (
+                <span className="trip-row-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={trip.location} locale={locale} /></span>
+              ) : !canCreate && (
+                <span className="trip-detail-line">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>
+              )}
+              {travelers > 0 && (
+                <span className="trip-detail-line">
+                  <UsersRound size={14} aria-hidden="true" />
+                  {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
+                </span>
+              )}
+            </div>
             {canCreate && <ActionDialog
               trigger={<Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(locale === "th", "workspaceTrips", "share")} ${trip.title}`}><Share2 aria-hidden="true" /></Button>}
               title={translate(locale === "th", "workspaceTrips", "shareTriptitle", { "tripTitle": trip.title })}
