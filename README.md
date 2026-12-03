@@ -61,7 +61,12 @@ are intended for browser code.
 For verified TLS, download the database CA certificate from **Database →
 Settings → SSL Configuration**, save it as `supabase-ca.crt` in the project
 root, and add `sslmode=verify-full&sslrootcert=./supabase-ca.crt` to both
-connection URLs. The certificate file is ignored by Git.
+connection URLs. The local certificate file stays ignored by Git.
+
+For serverless deployments such as Vercel, set `DATABASE_CA_CERT_BASE64` to the
+single-line base64 encoding of `supabase-ca.crt`. The Prisma adapter uses that
+certificate directly and does not need to read the local file at runtime.
+Generate the value with `base64 < supabase-ca.crt | tr -d '\n'`.
 
 The server-only Prisma client is in `src/lib/prisma.ts`. Call
 `getPrismaClient()` from a Server Component, Route Handler, or Server Action.
