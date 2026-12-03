@@ -1,26 +1,41 @@
 "use client";
 
 import type { ComponentProps } from "react";
+import { Ellipsis } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const DropdownMenu = Menu.Root;
-const DropdownMenuTrigger = Menu.Trigger;
+
+function OverflowMenuTrigger({ label, className, ref }: {
+  label: string;
+  className?: string;
+  ref?: ComponentProps<"button">["ref"];
+}) {
+  return (
+    <Menu.Trigger asChild>
+      <Button ref={ref} type="button" variant="ghost" size="icon" className={className} aria-label={label}>
+        <Ellipsis aria-hidden="true" />
+      </Button>
+    </Menu.Trigger>
+  );
+}
 
 function DropdownMenuContent({ className, ...props }: ComponentProps<typeof Menu.Content>) {
   return <Menu.Portal>
     <Menu.Content sideOffset={6} collisionPadding={12} align="end"
-      className={cn("z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
+      className={cn("z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 max-w-[var(--radix-dropdown-menu-content-available-width)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
       {...props} />
   </Menu.Portal>;
 }
 
 function DropdownMenuItem({ className, ...props }: ComponentProps<typeof Menu.Item>) {
-  return <Menu.Item className={cn("flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-md px-3 text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-secondary-foreground data-[disabled]:cursor-default data-[disabled]:opacity-40 [&_svg]:size-4", className)} {...props} />;
+  return <Menu.Item className={cn("flex min-h-[var(--target)] cursor-pointer select-none items-center gap-2.5 rounded-md px-3 py-2 text-sm outline-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0", className)} {...props} />;
 }
 
 function DropdownMenuSeparator() {
   return <Menu.Separator className="my-1 border-t border-border" />;
 }
 
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator };
+export { DropdownMenu, OverflowMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator };

@@ -23,14 +23,21 @@ const kanit = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "elsewhere — your personal trip planner",
-  description: "A personal place for the routes, stops, and little details you want to remember.",
+  title: "Charntrip — plan your trip, day by day",
+  applicationName: "Charntrip",
+  description: "Plan each day, with bookings, travelers, and costs together in one place.",
+  openGraph: {
+    title: "Charntrip — plan your trip, day by day",
+    description: "Plan each day, with bookings, travelers, and costs together in one place.",
+    siteName: "Charntrip",
+    type: "website",
+  },
 };
 
 // The document language is set from the request, including on the 404 page.
 export const instant = false;
 
-export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f5f1eb" };
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#faf9f6" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const language = (await cookies()).get("language")?.value === "th" ? "th" : "en";

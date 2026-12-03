@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ export type Confirmation = {
   run: () => Promise<void>;
 };
 
-export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirmation | null; onClose: () => void }) {
+export function ConfirmDialog({ confirmation, onClose, locale = "en" }: { confirmation: Confirmation | null; onClose: () => void; locale?: string }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   function close() {
@@ -24,10 +25,10 @@ export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirm
 
   return (
     <Dialog open={confirmation !== null} onOpenChange={(open) => { if (!open) close(); }}>
-      <AppDialog role="alertdialog" title={confirmation?.title} description={confirmation?.description} icon={<TriangleAlert />}>
-        {failed && <p className="app-dialog-body text-destructive" role="alert">The change could not be saved. Try again.</p>}
+      <AppDialog role="alertdialog" title={confirmation?.title} description={confirmation?.description} icon={<TriangleAlert />} closeLabel={translate(locale === "th", "confirmDialog", "close")}>
+        {failed && <p className="app-dialog-body text-destructive" role="alert">{translate(locale === "th", "confirmDialog", "theChangeCouldNotBeSavedTryAgain")}</p>}
         <div className="app-dialog-footer">
-          <DialogClose asChild><Button type="button" variant="outline" disabled={pending}>Go back</Button></DialogClose>
+          <DialogClose asChild><Button type="button" variant="outline" disabled={pending}>{translate(locale === "th", "confirmDialog", "goBack")}</Button></DialogClose>
           <Button type="button" variant="destructive" disabled={pending} onClick={async () => {
             if (!confirmation) return;
             setPending(true);
@@ -40,7 +41,7 @@ export function ConfirmDialog({ confirmation, onClose }: { confirmation: Confirm
             } finally {
               setPending(false);
             }
-          }}>{pending ? "Saving…" : confirmation?.actionLabel}</Button>
+          }}>{pending ? (translate(locale === "th", "confirmDialog", "saving")) : confirmation?.actionLabel}</Button>
         </div>
       </AppDialog>
     </Dialog>

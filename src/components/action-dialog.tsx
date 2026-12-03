@@ -1,38 +1,40 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 
-function SubmitButton({ label }: { label: string }) {
+function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
-  return <Button type="submit" disabled={pending}>{pending ? "Saving…" : label}</Button>;
+  return <Button type="submit" disabled={pending}>{pending ? pendingLabel : label}</Button>;
 }
 
-export function ActionDialog({ trigger, title, description, submit, action, initialOpen = false, children }: {
+export function ActionDialog({ trigger, title, description, submit, action, initialOpen = false, locale = "en", children }: {
   trigger: ReactNode;
   title: string;
   description?: string;
   submit?: string;
   action: (formData: FormData) => Promise<void>;
   initialOpen?: boolean;
+  locale?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(initialOpen);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <AppDialog title={title} description={description}>
+      <AppDialog title={title} description={description} closeLabel={translate(locale === "th", "actionDialog", "close")}>
         <form className="dialog-form" action={async (formData) => {
           await action(formData);
           setOpen(false);
         }}>
           <div className="app-dialog-body">{children}</div>
           <div className="app-dialog-footer">
-            <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
-            {submit && <SubmitButton label={submit} />}
+            <DialogClose asChild><Button variant="outline" type="button">{translate(locale === "th", "actionDialog", "cancel")}</Button></DialogClose>
+            {submit && <SubmitButton label={submit} pendingLabel={translate(locale === "th", "actionDialog", "saving")} />}
           </div>
         </form>
       </AppDialog>

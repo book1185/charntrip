@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useId, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export function CurrencyPicker({
   const [active, setActive] = useState(-1);
   const listId = useId();
   const th = locale.startsWith("th");
-  const searchLabel = th ? "ค้นหาสกุลเงิน" : "Search currencies";
+  const searchLabel = translate(th, "currencyPicker", "searchCurrencies");
   const options = open ? [...new Set([value, ...preferred, ...commonCurrencies, ...supportedCurrencies])]
     .filter((code) => (code === defaultValue || supportedCodes.has(code)) && currencyMatches(code, query)) : [];
 
@@ -77,12 +78,12 @@ export function CurrencyPicker({
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={active >= 0 ? `${listId}-${options[active]}` : undefined}
-          placeholder={th ? "เช่น บาท, เยน หรือ USD" : "Baht, yen or USD"}
+          placeholder={translate(th, "currencyPicker", "bahtYenOrUsd")}
           value={query}
           onChange={(event) => { setQuery(event.target.value); setActive(-1); }}
           onKeyDown={handleKeys}
         />
-        <div id={listId} className="currency-options" role="listbox" aria-label={th ? "สกุลเงิน" : "Currencies"}>
+        <div id={listId} className="currency-options" role="listbox" aria-label={translate(th, "currencyPicker", "currencies")}>
           {options.map((code, index) => (
             <button key={code} id={`${listId}-${code}`} type="button" role="option" tabIndex={-1}
               aria-selected={code === value} data-active={index === active || undefined} onClick={() => select(code)}>
@@ -91,7 +92,7 @@ export function CurrencyPicker({
             </button>
           ))}
         </div>
-        {!options.length && <p className="currency-empty" role="status">{th ? "ไม่พบสกุลเงิน ลองค้นด้วยชื่อหรือรหัส" : "No currencies found. Try another name or code."}</p>}
+        {!options.length && <p className="currency-empty" role="status">{translate(th, "currencyPicker", "noCurrenciesFoundTryAnotherNameOrCode")}</p>}
       </PopoverContent>
     </Popover>
   </>;

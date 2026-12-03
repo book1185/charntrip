@@ -1,3 +1,4 @@
+import { getMessages } from "@/lib/messages";
 import type { MoneyEntryRecord } from "./types";
 
 export function toCents(value: string | null | undefined) {
@@ -14,20 +15,14 @@ export function formatMoney(cents: number, currency: string, locale: string) {
 }
 
 export function costWithoutSharesLabel(entry: MoneyEntryRecord, locale: string) {
-  const thai = locale === "th";
-  if (entry.scope === "PERSONAL") return thai ? "ค่าใช้จ่ายส่วนตัว" : "Personal cost";
-  if (entry.splitMode === "UNASSIGNED" && !entry.followsContext) return thai ? "รวมในยอดทริปเท่านั้น" : "Trip total only";
-  return thai ? "รอแบ่งค่าใช้จ่าย" : "Split pending";
+  const copy = getMessages(locale).copy.plannerMoney;
+  if (entry.scope === "PERSONAL") return copy.personalCost;
+  if (entry.splitMode === "UNASSIGNED" && !entry.followsContext) return copy.tripTotalOnly;
+  return copy.splitPending;
 }
 
-export function statusName(value: string) {
-  switch (value) {
-    case "PAID": return "Paid";
-    case "PARTIAL": return "Partially paid";
-    case "ESTIMATE": return "Estimate";
-    case "REFERENCE": return "Reference only";
-    case "NOT_TRACKED": return "Not tracked";
-    default: return "Unpaid";
-  }
+export function statusName(value: string, locale: string) {
+  const status = getMessages(locale).copy.plannerMoney.status as Record<string, string>;
+  return status[value] ?? status.UNPAID;
 }
 

@@ -12,9 +12,9 @@
 
 :root {
   color-scheme: light;
-  --background: #f5f1eb;
+  --background: #faf9f6;
   --foreground: #292a25;
-  --card: #fffdf9;
+  --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
@@ -33,9 +33,10 @@
   --success-soft: #e8f0e9;
   --warning: #89611e;
   --warning-soft: #f7eedb;
-  --border: #e3dcd2;
+  --border: #e7e2da;
   --input: #c9c0b5;
   --ring: #d35a36;
+  --surface-subtle: #f6f3ee;
   --shadow-color: color-mix(in srgb, var(--foreground) 14%, transparent);
   --tone-sage: #4e7157;
   --tone-sage-soft: #e8efe8;
@@ -45,14 +46,19 @@
   --tone-amber-soft: #f6eedc;
   --tone-berry: #795d77;
   --tone-berry-soft: #f0eaf0;
+  --illustration-surface: #f0eee4;
+  --illustration-sage: #cbd8c5;
+  --illustration-blue: #bbcfd1;
+  --illustration-sun: #e8b986;
+  --illustration-line: #b5b1a2;
   --chart-1: var(--primary);
   --chart-2: var(--tone-amber);
   --chart-3: var(--tone-sage);
   --chart-4: var(--tone-river);
   --chart-5: var(--tone-berry);
-  --radius: .75rem;
-  --radius-panel: 1.125rem;
-  --radius-media: 1.5rem;
+  --radius: 1rem;
+  --radius-panel: 1.5rem;
+  --radius-media: 1.75rem;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -106,6 +112,11 @@ html[lang="th"] { --app-font: var(--font-geist-sans), var(--font-kanit), sans-se
   --color-tone-amber-soft: var(--tone-amber-soft);
   --color-tone-berry: var(--tone-berry);
   --color-tone-berry-soft: var(--tone-berry-soft);
+  --color-illustration-surface: var(--illustration-surface);
+  --color-illustration-sage: var(--illustration-sage);
+  --color-illustration-blue: var(--illustration-blue);
+  --color-illustration-sun: var(--illustration-sun);
+  --color-illustration-line: var(--illustration-line);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -136,4 +147,11 @@ html[lang="th"] { --app-font: var(--font-geist-sans), var(--font-kanit), sans-se
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+@media (max-width: 760px) {
+  :root { --target: 48px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]):not([type="file"]),
+  textarea,
+  select { font-size: 16px; }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { translate } from "@/lib/messages";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,24 +47,24 @@ export function DocumentToolbar({
       try { window.print(); } finally { document.title = previousTitle; }
     } finally { setPrinting(false); }
   }
-  const optionsLabel = thai ? "ตัวเลือกแผนการเดินทาง" : "Itinerary options";
+  const optionsLabel = translate(thai, "tripDocumentToolbar", "itineraryOptions");
   return (
     <>
       <header className="document-toolbar">
         {shared ? (
-          <Brand label={thai ? "หน้าแรก" : "Home"} />
+          <Brand label={translate(thai, "tripDocumentToolbar", "home")} />
         ) : (
           <div className="document-toolbar-heading">
             <Button variant="ghost" size="icon" asChild>
-              <Link href={`/trips/${tripId}`} aria-label={thai ? "กลับไปที่ทริป" : "Back to trip"}><ArrowLeft aria-hidden="true" /></Link>
+              <Link href={`/trips/${tripId}`} aria-label={translate(thai, "tripDocumentToolbar", "backToTrip")}><ArrowLeft aria-hidden="true" /></Link>
             </Button>
-            <span>{thai ? "ตัวอย่าง PDF" : "PDF preview"}</span>
+            <span>{translate(thai, "tripDocumentToolbar", "pdfPreview")}</span>
           </div>
         )}
         <div className="document-toolbar-actions">
           <Button className="document-save-pdf" onClick={print} disabled={printing || expired}>
             <FileDown aria-hidden="true" />
-            {printing ? (thai ? "กำลังเตรียม…" : "Preparing…") : (thai ? "บันทึก PDF" : "Save PDF")}
+            {printing ? (translate(thai, "tripDocumentToolbar", "preparing")) : (translate(thai, "tripDocumentToolbar", "savePdf"))}
           </Button>
           {(shared || hasDays) && (
             <Popover>
@@ -74,12 +75,12 @@ export function DocumentToolbar({
                 {hasDays && (
                   <label className="document-page-toggle">
                     <Checkbox checked={newPage} onCheckedChange={value => setNewPage(value === true)} />
-                    {thai ? "ขึ้นหน้า PDF ใหม่ในแต่ละวัน" : "Start each day on a new PDF page"}
+                    {translate(thai, "tripDocumentToolbar", "startEachDayOnANewPdfPage")}
                   </label>
                 )}
                 {shared && (
                   <Button variant="ghost" onClick={() => window.location.reload()}>
-                    <RefreshCw aria-hidden="true" />{thai ? "โหลดแผนล่าสุด" : "Refresh itinerary"}
+                    <RefreshCw aria-hidden="true" />{translate(thai, "tripDocumentToolbar", "refreshItinerary")}
                   </Button>
                 )}
               </PopoverContent>
@@ -87,7 +88,7 @@ export function DocumentToolbar({
           )}
         </div>
       </header>
-      {expired && <div className="document-expired" role="alert">{thai ? "ลิงก์หมดอายุแล้ว" : "This link has expired."}</div>}
+      {expired && <div className="document-expired" role="alert">{translate(thai, "tripDocumentToolbar", "thisLinkHasExpired")}</div>}
     </>
   );
 }

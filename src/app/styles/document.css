@@ -37,12 +37,14 @@
   gap: var(--space-2);
   max-width: var(--document-width);
   margin-inline: auto;
-  padding-block: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--border);
 }
 .document-toolbar > .brand { min-height: var(--target); font-size: 20px; }
 .document-toolbar .brand-mark { width: 32px; height: 32px; flex: none; }
 .document-toolbar-heading, .document-toolbar-actions { display: flex; align-items: center; gap: var(--space-1); }
-.document-toolbar-heading { min-width: 0; font-size: 14px; font-weight: 550; }
+.document-toolbar-heading { min-width: 0; font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+.document-toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
 .document-save-pdf[data-slot="button"] { min-height: var(--target); padding-inline: var(--space-3); }
 .document-options {
   z-index: 60;
@@ -63,12 +65,6 @@
   padding: var(--space-2) var(--space-4);
   font-size: 14px;
   cursor: pointer;
-}
-.document-private-note {
-  max-width: var(--document-width);
-  margin: 0 auto var(--space-3);
-  font-size: 13px;
-  color: var(--muted-foreground);
 }
 .trip-document {
   max-width: var(--document-width);
@@ -107,29 +103,67 @@
 }
 .document-index {
   display: flex;
-  align-items: stretch;
-  gap: var(--space-5);
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-6);
+  padding-block: 8px;
   border-block: 1px solid var(--border);
+}
+.document-index-days {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
 }
-.document-index a {
+.document-index-days::-webkit-scrollbar { display: none; }
+.document-index a { text-decoration: none; }
+.document-index-day {
   display: grid;
   align-content: center;
   flex: none;
-  min-width: var(--target);
-  min-height: var(--target);
-  padding: var(--space-2) var(--space-1);
+  min-width: 92px;
+  min-height: 58px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: var(--foreground);
+  scroll-snap-align: start;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.document-index-day > span { color: var(--muted-foreground); font-size: 12px; }
+.document-index-day:hover { background: var(--muted); }
+.document-index-day:hover time { color: var(--primary); }
+.document-index-sections {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 1px solid var(--border);
+}
+.document-index-section {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 9px;
   color: var(--foreground);
   font-size: 14px;
   font-weight: 550;
-  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
 }
-.document-index[data-wrap] { flex-wrap: wrap; row-gap: 0; }
-.document-index a:hover { color: var(--primary); }
+.document-index-section svg { flex: none; color: var(--primary); }
+.document-index-section:hover { background: var(--secondary); color: var(--primary); }
 .document-index a:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.document-index time { color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
+.document-index time { color: var(--foreground); font-size: 14px; font-weight: 600; }
 .document-day, .document-appendix { margin-top: var(--space-7); scroll-margin-block-start: var(--space-4); }
 .document-section-heading { padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
 .document-section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
@@ -165,6 +199,7 @@
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
+.document-time--booking-label { font-size: 12px; line-height: 1.35; white-space: nowrap; letter-spacing: -.02em; }
 .document-time > span, .document-time > small {
   display: block;
   color: var(--muted-foreground);
@@ -218,6 +253,7 @@
 .document-action[href]:hover { text-decoration: underline; }
 .document-action:focus-visible, .document-photo-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .document-action > span { min-width: 0; }
+.document-booking-link { margin-top: var(--space-2); }
 .document-action svg { flex: none; color: var(--primary); }
 .document-action svg.document-action-end { color: var(--muted-foreground); }
 .document-action[href]:hover svg.document-action-end { color: var(--primary); }
@@ -278,7 +314,7 @@
 .document-booking-meta, .document-cost small { color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.5; }
 .document-cost > strong { font-size: 14px; text-align: end; }
 .document-unavailable { width: min(100% - 48px, 520px); margin: 18vh auto; }
-.document-unavailable > span { color: var(--primary); font-size: 24px; font-weight: 550; }
+.document-unavailable > .brand { color: var(--foreground); font-size: 21px; }
 .document-unavailable h1 { font-size: 32px; line-height: 1.3; margin: 36px 0 16px; }
 .document-unavailable p { color: var(--muted-foreground); line-height: 1.8; }
 .document-expired { text-align: center; padding: 32px; }
@@ -286,11 +322,25 @@
 
 @media screen and (max-width: 600px) {
   .trip-document-page { background: var(--card); }
-  .document-toolbar { border-bottom: 1px solid var(--border); }
+  .document-toolbar { flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .document-toolbar-actions { margin-inline-start: auto; }
   .trip-document { padding: var(--space-6) 0 0; border: 0; border-radius: 0; }
-  .document-index { column-gap: var(--space-2); }
+  .document-index {
+    display: grid;
+    gap: 6px;
+    margin-top: var(--space-5);
+    padding: 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
+  }
+  .document-index-days { width: 100%; }
+  .document-index-day { min-width: 72px; min-height: 52px; padding-inline: 8px; }
+  .document-index-sections { flex-wrap: wrap; gap: 4px; padding: 6px 0 0; border-inline-start: 0; border-block-start: 1px solid var(--border); }
+  .document-index-section { min-height: 42px; padding-inline: 10px; }
   .document-stop { grid-template-columns: 53px minmax(0, 1fr); column-gap: var(--space-2); }
   .document-time { font-size: 13px; }
+  .document-time--booking-label { font-size: 11px; }
   .document-stop-content { padding-inline-start: var(--space-3); }
   .document-booking-heading { grid-template-columns: minmax(0, 1fr); }
   .document-booking-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); text-align: start; }
@@ -307,12 +357,12 @@
 }
 
 @page { size: A4; margin: 16mm 16mm 20mm;
-  @bottom-left { content: "elsewhere"; font-size: 9pt; color: #716b63; }
+  @bottom-left { content: "Charntrip"; font-size: 9pt; color: #716b63; }
   @bottom-right { content: counter(page) " / " counter(pages); font-size: 9pt; color: #716b63; }
 }
 @media print {
   html, body { background: #fff !important; height: auto !important; }
-  .document-toolbar, .document-options, .document-private-note, .document-index, .document-empty-art { display: none !important; }
+  .document-toolbar, .document-options, .document-index, .document-empty-art { display: none !important; }
   .trip-document-page { padding: 0; background: #fff; min-height: 0; }
   .trip-document { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; color: var(--foreground); print-color-adjust: exact; }
   .document-cover { break-inside: avoid; padding-bottom: 6mm; border-bottom: 1px solid var(--border); }

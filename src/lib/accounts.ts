@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { getCurrentUser, type AuthUser } from "@/lib/auth";
 import { getPrismaClient } from "@/lib/prisma";
 
@@ -21,7 +22,7 @@ export async function syncAccount(user: AuthUser) {
   });
 }
 
-export async function getCurrentAccount() {
+export const getCurrentAccount = cache(async () => {
   const user = await getCurrentUser();
   return user ? syncAccount(user) : null;
-}
+});

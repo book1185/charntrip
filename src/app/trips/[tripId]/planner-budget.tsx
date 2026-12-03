@@ -1,7 +1,8 @@
 "use client";
 
+import { getMessages, translate } from "@/lib/messages";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, BedDouble, CalendarDays, ChevronDown, Plus, Route, SearchX, SlidersHorizontal, Tag, Ticket, Users, Utensils, Wallet } from "lucide-react";
+import { ChevronDown, SearchX, Wallet } from "lucide-react";
 import { AttachedFiles } from "@/components/file-attachments-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -19,47 +20,13 @@ type BudgetProps = {
   onViewSource: (entry: MoneyEntryRecord) => void;
 };
 
-const costCategories = {
-  LODGING: ["Lodging", BedDouble, "ที่พัก"],
-  TRANSPORT: ["Transport", Route, "เดินทาง"],
-  FOOD: ["Food", Utensils, "อาหาร"],
-  ACTIVITIES: ["Activities", Ticket, "กิจกรรม"],
-  OTHER: ["Other", Wallet, "อื่น ๆ"],
-} as const;
-
-function categoryDetails(category: string) {
-  return costCategories[category as keyof typeof costCategories] ?? costCategories.OTHER;
-}
-
 function categoryLabel(category: string, locale: string) {
-  const details = categoryDetails(category);
-  return locale === "th" ? details[2] : details[0];
+  const categories = getMessages(locale).copy.plannerBudget.categories as Record<string, string>;
+  return categories[category] ?? categories.OTHER;
 }
 
 function budgetCopy(locale: string) {
-  return locale === "th" ? {
-    budget: "งบประมาณ", addCost: "เพิ่มค่าใช้จ่าย", total: "ยอดรวมทริป", actual: "จริง", estimated: "ประมาณการ",
-    costs: "ค่าใช้จ่าย", filter: "ตัวกรอง", currency: "สกุลเงิน", allCurrencies: "ทุกสกุล",
-    traveler: "ผู้ร่วมทริป", everyone: "ทุกคน", category: "ประเภท", allCategories: "ทุกประเภท",
-    status: "สถานะ", anyStatus: "ทุกสถานะ", from: "ตั้งแต่", to: "ถึง", clear: "ล้าง",
-    noMatches: "ไม่พบค่าใช้จ่าย", adjustFilters: "ลองเปลี่ยนหรือล้างตัวกรอง", breakdown: "สรุป",
-    byDay: "รายวัน", byCategory: "ตามประเภท", byTraveler: "ตามผู้ร่วมทริป", tripWide: "ทั้งทริป",
-    noCosts: "ยังไม่มีค่าใช้จ่าย", addFirstCost: "เพิ่มรายการแรกได้เลย",
-    payments: "การชำระเงิน", paid: "จ่ายแล้ว", remaining: "คงเหลือ", overpaid: "เกินยอด", paidBy: "จ่ายโดย",
-    personal: "ส่วนตัว", tripTotal: "ไม่แบ่งรายคน", splitPending: "รอแบ่ง",
-    edit: "แก้ไข", delete: "ลบ",
-  } : {
-    budget: "Budget", addCost: "Add cost", total: "Trip total", actual: "Actual", estimated: "Estimated",
-    costs: "Costs", filter: "Filters", currency: "Currency", allCurrencies: "All currencies",
-    traveler: "Traveler", everyone: "Everyone", category: "Category", allCategories: "All categories",
-    status: "Status", anyStatus: "Any status", from: "From", to: "To", clear: "Clear",
-    noMatches: "No costs found", adjustFilters: "Change or clear filters.", breakdown: "Breakdown",
-    byDay: "By day", byCategory: "By category", byTraveler: "By traveler", tripWide: "Trip-wide",
-    noCosts: "No costs yet", addFirstCost: "Add your first cost here.",
-    payments: "Payments", paid: "Paid", remaining: "Remaining", overpaid: "Overpaid", paidBy: "Paid by",
-    personal: "Personal", tripTotal: "Not split by traveler", splitPending: "Split pending",
-    edit: "Edit", delete: "Delete",
-  };
+  return getMessages(locale).copy.plannerBudget.labels;
 }
 
 function buildCostRows(trip: TripRecord) {
@@ -133,18 +100,18 @@ function CostDetails({ row, locale, canEdit, onEdit, onDelete, onViewSource }: O
   const thai = locale === "th";
   const copy = budgetCopy(locale);
   const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
-  return <div className="ledger-details">
+  return <div className="ledger-details disclosure-content">
     {entry.scope === "REFERENCE" ? null : <>
       {shares.length ? <section>
-        <h4>{entry.scope === "PERSONAL" ? copy.personal : (thai ? "ส่วนแบ่งรายคน" : "Split by traveler")}</h4>
+        <h4>{entry.scope === "PERSONAL" ? copy.personal : (translate(thai, "plannerBudget", "splitByTraveler"))}</h4>
         <dl>
           {shares.map((share) => <div key={share.travelerId}><dt>{share.name}</dt><dd>{money(share.cents)}</dd></div>)}
-          {unsplit > 0 && <div><dt>{thai ? "ยอดที่ยังไม่ได้แบ่ง" : "Not yet split"}</dt><dd>{money(unsplit)}</dd></div>}
+          {unsplit > 0 && <div><dt>{translate(thai, "plannerBudget", "notYetSplit")}</dt><dd>{money(unsplit)}</dd></div>}
         </dl>
       </section> : <section>
         <p className="ledger-scope-note">{entry.scope === "PERSONAL" ? copy.personal : entry.splitMode === "UNASSIGNED" && !entry.followsContext ? copy.tripTotal : copy.splitPending}</p>
         {entry.followsContext && (entry.bookingId || entry.itemId || entry.dayId) && (
-          <p>{thai ? "เลือกผู้ร่วมทริปเพื่อแบ่งค่าใช้จ่าย" : "Split after adding travelers."}</p>
+          <p>{translate(thai, "plannerBudget", "splitAfterAddingTravelers")}</p>
         )}
       </section>}
     </>}
@@ -152,7 +119,7 @@ function CostDetails({ row, locale, canEdit, onEdit, onDelete, onViewSource }: O
         <h4>{copy.payments}</h4>
         <dl>
           {entry.payments.map((payment, index) => <div key={index}>
-            <dt>{payment.payerName ?? (thai ? `การชำระเงินครั้งที่ ${index + 1}` : `Payment ${index + 1}`)}{payment.paidAt && <small>{date.format(new Date(payment.paidAt + "T00:00:00Z"))}</small>}{payment.note && <small>{payment.note}</small>}</dt>
+            <dt>{payment.payerName ?? (translate(thai, "plannerBudget", "paymentIndex1", { "index1": index + 1 }))}{payment.paidAt && <small>{date.format(new Date(payment.paidAt + "T00:00:00Z"))}</small>}{payment.note && <small>{payment.note}</small>}</dt>
             <dd>{money(toCents(payment.amount))}</dd>
           </div>)}
           <div><dt>{copy.paid}</dt><dd>{money(paid)}</dd></div>
@@ -161,8 +128,8 @@ function CostDetails({ row, locale, canEdit, onEdit, onDelete, onViewSource }: O
     </section> : entry.payerName && <p>{copy.paidBy} {entry.payerName}</p>}
     <AttachedFiles attachments={entry.attachments} />
     {(canEdit || row.source) && <div className="ledger-details-actions">
-      {row.source && <Button type="button" variant="outline" className="ledger-source-action" onClick={() => onViewSource(entry)}>
-        <ArrowUpRight aria-hidden="true" />{thai ? (row.source === "booking" ? "ดูการจอง" : "ดูแผนเที่ยว") : (row.source === "booking" ? "View booking" : "View in itinerary")}
+      {row.source && <Button type="button" variant="link" className="ledger-source-action" onClick={() => onViewSource(entry)}>
+        {row.source === "booking" ? copy.viewBooking : copy.viewItinerary}
       </Button>}
       {canEdit && <>
         <Button type="button" variant="ghost" className="ledger-edit-action" onClick={(event) => onEdit(event.currentTarget, { kind: "money", entry })}>{copy.edit}</Button>
@@ -172,17 +139,17 @@ function CostDetails({ row, locale, canEdit, onEdit, onDelete, onViewSource }: O
   </div>;
 }
 
-function Breakdown({ title, groups, locale, labelFor = (key) => key, icon: Icon }: {
-  title: string; groups: Map<string, Totals>; locale: string; labelFor?: (key: string) => string; icon: typeof CalendarDays;
+function Breakdown({ title, groups, locale, labelFor = (key) => key }: {
+  title: string; groups: Map<string, Totals>; locale: string; labelFor?: (key: string) => string;
 }) {
   if (!groups.size) return null;
   return <section className="ledger-breakdown">
-    <h4><Icon size={15} aria-hidden="true" />{title}</h4>
+    <h4>{title}</h4>
     <dl>{[...groups].map(([key, totals]) => <div key={key}>
       <dt>{labelFor(key)}</dt>
       <dd>{[...totals].map(([code, { actual, estimate }]) => <span key={code}>
         {actual !== undefined && <strong>{formatMoney(actual, code, locale)}</strong>}
-        {estimate !== undefined && <small>{formatMoney(estimate, code, locale)} {locale === "th" ? "ประมาณ" : "est."}</small>}
+        {estimate !== undefined && <small>{formatMoney(estimate, code, locale)} {translate(locale === "th", "plannerBudget", "est")}</small>}
       </span>)}</dd>
     </div>)}</dl>
   </section>;
@@ -251,7 +218,7 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
   const updateFilter = (key: keyof typeof filters) => (value: string) => setFilters((current) => ({ ...current, [key]: value }));
 
   return <>
-    <div className="section-heading-row section-heading-divider"><h2>{copy.budget}</h2>{canEdit && <Button onClick={(event) => onEdit(event.currentTarget, { kind: "money" })}><Plus size={16} />{copy.addCost}</Button>}</div>
+    <div className="section-heading-row section-heading-divider"><h2>{copy.budget}</h2>{canEdit && <Button onClick={(event) => onEdit(event.currentTarget, { kind: "money" })}>{copy.addCost}</Button>}</div>
     {totals.size > 0 && <section className="ledger-totals" aria-label={copy.total}>
       <div className={`ledger-totals-heading${showBothStages ? " ledger-totals-both" : ""}`}>
         <h3>{copy.total}</h3>
@@ -272,7 +239,7 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
           <div className="ledger-toolbar-actions">
             <Button type="button" variant="ghost" aria-label={activeFilters ? `${copy.filter}: ${activeFilters}` : copy.filter}
               aria-expanded={filtersOpen} aria-controls={filterPanelId} onClick={() => setFiltersOpen(!filtersOpen)}>
-              <SlidersHorizontal size={16} aria-hidden="true" /><span>{copy.filter}</span>{activeFilters > 0 && <span className="ledger-filter-count">{activeFilters}</span>}
+              <span>{copy.filter}</span>{activeFilters > 0 && <span className="ledger-filter-count">{activeFilters}</span>}
             </Button>
           </div>
         </header>
@@ -287,7 +254,7 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
               {categories.map((category) => <SelectItem key={category} value={category}>{categoryLabel(category, locale)}</SelectItem>)}
             </FilterSelect>
             <FilterSelect label={copy.status} value={filters.status} onChange={updateFilter("status")} anyLabel={copy.anyStatus}>
-              {statuses.map((status) => <SelectItem key={status} value={status}>{statusName(status)}</SelectItem>)}
+              {statuses.map((status) => <SelectItem key={status} value={status}>{statusName(status, locale)}</SelectItem>)}
             </FilterSelect>
             <label className="ledger-filter-field"><span>{copy.from}</span><Input type="date" value={filters.from} onChange={(event) => updateFilter("from")(event.target.value)} /></label>
             <label className="ledger-filter-field"><span>{copy.to}</span><Input type="date" value={filters.to} onChange={(event) => updateFilter("to")(event.target.value)} /></label>
@@ -297,18 +264,16 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
           {visibleRows.map((row) => {
             const { entry } = row;
             const expanded = expandedId === entry.id;
-            const [, Icon] = categoryDetails(entry.category);
             const selectedShare = row.shares.find(({ travelerId }) => travelerId === filters.traveler);
             const linkedTitle = row.linkedTitle !== entry.title ? row.linkedTitle : null;
             return <article key={entry.id}>
               <button type="button" className="ledger-cost-row" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : entry.id)}>
-                <Icon size={18} className="ledger-cost-icon" data-category={entry.category} aria-hidden="true" />
                 <span className="ledger-cost-name"><span className="ledger-cost-heading"><strong>{entry.title}</strong><span className="ledger-cost-category" data-category={entry.category}>{categoryLabel(entry.category, locale)}</span></span>{(row.date || linkedTitle || row.bookingCancelled) && <small className="ledger-cost-subtitle">
                   {row.date && <span className="ledger-cost-date">{formatDate(row.date)}</span>}
                   {linkedTitle && <span className="ledger-cost-link" title={linkedTitle}>{linkedTitle}</span>}
-                  {row.bookingCancelled && <span className="ledger-cost-cancelled">{locale === "th" ? "การจองถูกยกเลิก" : "Booking cancelled"}</span>}
+                  {row.bookingCancelled && <span className="ledger-cost-cancelled">{translate(locale === "th", "plannerBudget", "bookingCancelled")}</span>}
                 </small>}</span>
-                <span className="ledger-cost-amount"><strong>{formatMoney(selectedShare?.cents ?? row.amount, entry.currency, locale)}</strong><small><span className={`cost-state cost-state--${row.status.toLowerCase()}`}>{statusName(row.status)}</span></small></span>
+                <span className="ledger-cost-amount"><strong>{formatMoney(selectedShare?.cents ?? row.amount, entry.currency, locale)}</strong><small><span className={`cost-state cost-state--${row.status.toLowerCase()}`}>{statusName(row.status, locale)}</span></small></span>
                 <ChevronDown size={15} className="ledger-row-chevron" aria-hidden="true" />
               </button>
               {expanded && <CostDetails row={row} locale={locale} canEdit={canEdit} onEdit={onEdit} onDelete={onDelete} onViewSource={onViewSource} />}
@@ -320,11 +285,11 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
         </div>
       </section>
       {(byCategory.size > 0 || byDay.size > 0 || byTraveler.size > 0) && <details className="ledger-insights">
-        <summary><CalendarDays size={16} aria-hidden="true" />{copy.breakdown}<ChevronDown size={16} aria-hidden="true" /></summary>
-        <div>
-          <Breakdown title={copy.byDay} groups={byDay} locale={locale} labelFor={(key) => key ? formatDate(key) : copy.tripWide} icon={CalendarDays} />
-          <Breakdown title={copy.byCategory} groups={byCategory} locale={locale} labelFor={(category) => categoryLabel(category, locale)} icon={Tag} />
-          <Breakdown title={copy.byTraveler} groups={byTraveler} locale={locale} labelFor={(id) => travelerNames.get(id) ?? copy.traveler} icon={Users} />
+        <summary>{copy.breakdown}<ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="disclosure-content">
+          <Breakdown title={copy.byDay} groups={byDay} locale={locale} labelFor={(key) => key ? formatDate(key) : copy.tripWide} />
+          <Breakdown title={copy.byCategory} groups={byCategory} locale={locale} labelFor={(category) => categoryLabel(category, locale)} />
+          <Breakdown title={copy.byTraveler} groups={byTraveler} locale={locale} labelFor={(id) => travelerNames.get(id) ?? copy.traveler} />
         </div>
       </details>}
     </> : <EmptyState className="ledger-empty budget-empty-state" illustration="budget" variant="centered" icon={Wallet}

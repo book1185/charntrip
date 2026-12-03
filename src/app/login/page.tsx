@@ -3,7 +3,7 @@ import { AuthPage } from "@/components/auth-page";
 import { isGoogleAuthConfigured } from "@/lib/auth";
 import { getLocale, getMessages } from "@/lib/locale";
 
-export const metadata: Metadata = { title: "Log in · elsewhere" };
+export const metadata: Metadata = { title: "Log in · Charntrip" };
 export const instant = false;
 
 export default async function LoginPage() {

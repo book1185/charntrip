@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useRef, useState, type InputHTMLAttributes } from "react";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,14 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, "id" | "aria-invalid" |
   tripId: string;
   name: string;
   defaultValue: string;
+  locale?: string;
   disabled?: boolean;
 };
 
 type UploadTicket = { imageUrl: string; uploadUrl: string };
 
-export function ImageUploadField({ tripId, name, defaultValue, disabled = false, id, ...inputAccessibility }: Props) {
+export function ImageUploadField({ tripId, name, defaultValue, locale = "en", disabled = false, id, ...inputAccessibility }: Props) {
+  const thai = locale === "th";
   const fileInput = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
   const [uploading, setUploading] = useState(false);
@@ -29,11 +32,11 @@ export function ImageUploadField({ tripId, name, defaultValue, disabled = false,
     setError("");
 
     if (!ACCEPTED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-      setError("Use a JPG, PNG, WebP, GIF, or AVIF image.");
+      setError(translate(thai, "imageUploadField", "useAJpgPngWebpGifOrAvifImage"));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setError("Choose an image up to 4 MB.");
+      setError(translate(thai, "imageUploadField", "chooseAnImageUpTo4Mb"));
       return;
     }
 
@@ -46,7 +49,7 @@ export function ImageUploadField({ tripId, name, defaultValue, disabled = false,
       });
       const ticketBody = await ticketResponse.json().catch(() => null) as UploadTicket & { error?: string } | null;
       if (!ticketResponse.ok || !ticketBody?.uploadUrl || !ticketBody.imageUrl) {
-        throw new Error(ticketBody?.error || "Could not prepare the upload.");
+        throw new Error(translate(thai, "imageUploadField", "prepareUploadFailed"));
       }
 
       const uploadResponse = await fetch(ticketBody.uploadUrl, {
@@ -54,12 +57,12 @@ export function ImageUploadField({ tripId, name, defaultValue, disabled = false,
         headers: { "Content-Type": file.type },
         body: file,
       });
-      if (!uploadResponse.ok) throw new Error("Supabase could not save this image. Try a smaller file.");
+      if (!uploadResponse.ok) throw new Error(translate(thai, "imageUploadField", "supabaseCouldNotSaveThisImageTryASmallerFile"));
 
       setValue(ticketBody.imageUrl);
-      setMessage("Image uploaded. Save the form to keep it.");
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Could not upload this image.");
+      setMessage(translate(thai, "imageUploadField", "imageUploadedSaveTheFormToKeepIt"));
+    } catch {
+      setError(translate(thai, "imageUploadField", "uploadFailed"));
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -67,18 +70,18 @@ export function ImageUploadField({ tripId, name, defaultValue, disabled = false,
   }
 
   return <div className="image-upload-field">
-    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : "Image URL"} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
+    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : (translate(thai, "imageUploadField", "imageUrl"))} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
     <div className="image-upload-actions">
-      <Input ref={fileInput} className="image-upload-native-input" type="file" accept="image/avif,image/gif,image/jpeg,image/png,image/webp" aria-label="Choose an image" disabled={disabled || uploading} onChange={(event) => {
+      <Input ref={fileInput} className="image-upload-native-input" type="file" accept="image/avif,image/gif,image/jpeg,image/png,image/webp" aria-label={translate(thai, "imageUploadField", "chooseAnImage")} disabled={disabled || uploading} onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         if (file) void uploadFile(file);
       }} />
       <Button type="button" variant="outline" className="image-upload-button" disabled={disabled || uploading} onClick={() => fileInput.current?.click()}>
         {uploading ? <LoaderCircle size={16} className="image-upload-spinner" /> : <ImagePlus size={16} />}
-        {uploading ? "Uploading…" : "Upload image"}
+        {uploading ? (translate(thai, "imageUploadField", "uploading")) : (translate(thai, "imageUploadField", "uploadImage"))}
       </Button>
-      {value && <Button type="button" variant="outline" className="image-remove-button" disabled={disabled || uploading} onClick={() => { setValue(""); setMessage(""); setError(""); }}><X size={16} />Remove image</Button>}
-      <span className="image-upload-limit">JPG, PNG, WebP, GIF or AVIF · up to 4 MB</span>
+      {value && <Button type="button" variant="outline" className="image-remove-button" disabled={disabled || uploading} onClick={() => { setValue(""); setMessage(""); setError(""); }}><X size={16} />{translate(thai, "imageUploadField", "removeImage")}</Button>}
+      <span className="image-upload-limit">{translate(thai, "imageUploadField", "jpgPngWebpGifOrAvifUpTo4Mb")}</span>
     </div>
     {message && <small className="image-upload-message" role="status">{message}</small>}
     {error && <small className="image-upload-error" role="alert">{error}</small>}

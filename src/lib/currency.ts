@@ -1,15 +1,14 @@
+import { getMessages } from "@/lib/messages";
+
 export const DEFAULT_TRIP_CURRENCY = "USD";
 
 export const supportedCurrencies = Intl.supportedValuesOf("currency");
-const commonCurrencyNames: Record<string, string[]> = {
-  THB: ["Baht", "เงินบาท", "บาท"],
-  JPY: ["Yen", "เงินเยน", "เยน"],
-  USD: ["US dollar", "US dollars", "ดอลลาร์สหรัฐ"],
-  CNY: ["Yuan", "Renminbi", "หยวน"],
-  KRW: ["Won", "วอน"],
-  TWD: ["Taiwan dollar", "Taiwanese dollar"],
-  VND: ["Dong", "ดอง"],
-};
+const englishAliases = getMessages("en").copy.currencyPicker.commonAliases as Record<string, string[]>;
+const thaiAliases = getMessages("th").copy.currencyPicker.commonAliases as Record<string, string[]>;
+const commonCurrencyNames = Object.fromEntries(
+  [...new Set([...Object.keys(englishAliases), ...Object.keys(thaiAliases)])]
+    .map((code) => [code, [...(englishAliases[code] ?? []), ...(thaiAliases[code] ?? [])]]),
+) as Record<string, string[]>;
 const currencyCodes = new Set(supportedCurrencies);
 const currencyNameCodes = new Map<string, Set<string>>();
 const currencyLabels = {

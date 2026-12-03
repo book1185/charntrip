@@ -1,3 +1,4 @@
+import { translate } from "@/lib/messages";
 import { googleMapsSearchUrl, normalizeGoogleMapsUrl } from "@/lib/google-maps";
 
 type MapLinkProps = {
@@ -13,9 +14,9 @@ export function MapLink({ location, googleMapsUrl, locale = "en", className }: M
   const place = location?.trim() ?? "";
   const customUrl = normalizeGoogleMapsUrl(googleMapsUrl ?? "");
   if (!place && !customUrl) return null;
-  const fallbackText = locale === "th" ? "เปิด Google Maps" : "Open Google Maps";
+  const fallbackText = translate(locale === "th", "mapLink", "openGoogleMaps");
   const label = place
-    ? locale === "th" ? `เปิด ${place} ใน Google Maps` : `Open ${place} in Google Maps`
+    ? translate(locale === "th", "mapLink", "openPlaceInGoogleMaps", { "place": place })
     : fallbackText;
   const href = customUrl ?? googleMapsSearchUrl(place);
 

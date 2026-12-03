@@ -3,7 +3,7 @@ import { AuthPage } from "@/components/auth-page";
 import { isGoogleAuthConfigured } from "@/lib/auth";
 import { getLocale, getMessages } from "@/lib/locale";
 
-export const metadata: Metadata = { title: "Create an account · elsewhere" };
+export const metadata: Metadata = { title: "Create an account · Charntrip" };
 export const instant = false;
 
 export default async function RegisterPage() {

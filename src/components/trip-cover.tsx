@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import { TravelIllustration } from "./travel-illustration";
+import { TripLibraryInfographic } from "./trip-library-infographic";
 
-export function TripCover({ src, className = "" }: { src: string | null; className?: string }) {
+export function TripCover({ src, className = "", fallbackLabel, itineraryDays }: { src: string | null; className?: string; fallbackLabel?: string; itineraryDays?: number }) {
   const [failedSource, setFailedSource] = useState<string | null>(null);
-  const showImage = Boolean(src && failedSource !== src);
+  const imageSrc = src && failedSource !== src ? src : null;
 
   return <span className={`trip-cover ${className}`}>
-    {showImage
+    {imageSrc
       // eslint-disable-next-line @next/next/no-img-element
-      ? <img src={src!} alt="" loading="lazy" onError={() => setFailedSource(src)} />
-      : <TravelIllustration variant="landscape" />}
+      ? <img src={imageSrc} alt="" loading="lazy" onError={() => setFailedSource(imageSrc)} />
+      : itineraryDays !== undefined
+        ? <TripLibraryInfographic days={itineraryDays} />
+      : fallbackLabel
+        ? <span className="trip-cover-fallback-letter">{Array.from(fallbackLabel.trim())[0]?.toLocaleUpperCase()}</span>
+        : <TravelIllustration variant="landscape" />}
   </span>;
 }

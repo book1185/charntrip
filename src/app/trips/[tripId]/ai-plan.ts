@@ -1,3 +1,4 @@
+import { getMessages } from "@/lib/messages";
 import { parseCurrency } from "@/lib/currency";
 import { normalizeGoogleMapsUrl } from "@/lib/google-maps";
 import { dayOffset, parseDateKey } from "@/lib/trip-dates";
@@ -111,10 +112,11 @@ export function aiPlanImport(plan: AiPlan, trip: TripRecord | null, refine = fal
 }
 
 export function buildAiPrompt(details: { destination: string; start: string; end: string; pace: string; wishes: string; locale: string }, trip: TripRecord | null, includeStops: boolean, refine = false) {
+  const outputLanguage = getMessages("en").copy.aiPlanner.outputLanguageNames[details.locale === "th" ? "th" : "en"];
   const context = refine && trip ? `REFINE EXISTING ITINERARY. Return edited stops with their exact existingStopId. Keep each saved stop on its original date. Include all stops you want to reorder, in desired order. New stops omit existingStopId. Omitted saved stops are preserved. Do not include cost estimates for saved stops unless the user explicitly asks for an additional cost. Preserve existing notes unless changing them is requested. Existing stops (these names, dates, times, locations and notes will be shared when you copy): ${JSON.stringify(trip.days.filter(d => (!details.start || d.date >= details.start) && (!details.end || d.date <= details.end)).map(d => ({date:d.date, stops:d.items.map(s => ({existingStopId:s.id,title:s.title,category:s.category,startTime:s.startTime || "",endTime:s.endTime || "",location:s.location || "",notes:s.notes || "",googleMapsUrl:s.googleMapsUrl || ""}))})))}` : "";
   return `${context}\nHelp me plan an itinerary for ${details.destination.trim() || trip?.location || trip?.title || "the trip described below"}.
 ${details.start && details.end ? `Travel dates: ${details.start} to ${details.end}.` : "Use the dates in my request if provided. If dates are missing, ask me what day the trip starts so the itinerary can be imported."}
-Preferred pace (follow my request if it differs): ${details.pace}. Write titles, locations and notes in ${details.locale === "th" ? "Thai" : "English"}.
+Preferred pace (follow my request if it differs): ${details.pace}. Write titles, locations and notes in ${outputLanguage}.
 My preferences: ${details.wishes || "A balanced mix of local food, sights and free time."}
 ${trip && !refine ? `This adds stops to an existing trip. Do not repeat existing activities. ${includeStops ? `Existing schedule (context only): ${JSON.stringify(trip.days.map(d => ({ date: d.date, stops: d.items.map(s => ({ title: s.title, time: s.startTime, location: s.location })) })))}` : ""}` : refine ? "Improve this saved itinerary according to my preferences." : "Create a new trip with a descriptive title."}
 Group nearby places, allow realistic travel and meal breaks, and leave breathing room. Include transport as stops when useful. Ask clarifying questions first if essential details are missing.

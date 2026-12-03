@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/components/app-header";
 import { TravelPreview } from "@/components/travel-preview";
@@ -20,7 +20,7 @@ export default async function Home() {
           <h1>{t.heroTitle}</h1>
           <p>{t.heroDescription}</p>
           <Button asChild size="lg" className="hero-cta">
-            <Link href={user ? "/trips" : "/register"}>{user ? t.goToTrips : t.planFirstTrip}<ArrowUpRight aria-hidden="true" /></Link>
+            <Link href={user ? "/trips" : "/register"}>{user ? t.goToTrips : t.planFirstTrip}<ArrowRight aria-hidden="true" /></Link>
           </Button>
         </div>
         <TravelPreview locale={locale} showRoute />

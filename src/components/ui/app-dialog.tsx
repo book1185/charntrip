@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { translate } from "@/lib/messages";
 
 type AppDialogProps = Omit<ComponentProps<typeof DialogContent>, "title"> & {
   title: ReactNode;
@@ -15,7 +16,7 @@ type AppDialogProps = Omit<ComponentProps<typeof DialogContent>, "title"> & {
   closeDisabled?: boolean;
 };
 
-export function AppDialog({ title, description, icon, placement = "center", closeLabel = "Close", closeDisabled = false, className, children, ...props }: AppDialogProps) {
+export function AppDialog({ title, description, icon, placement = "center", closeLabel, locale, closeDisabled = false, className, children, ...props }: AppDialogProps) {
   const header = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -70,7 +71,7 @@ export function AppDialog({ title, description, icon, placement = "center", clos
           {description && <DialogDescription>{description}</DialogDescription>}
         </div>
         <DialogClose asChild>
-          <Button variant="ghost" size="icon" aria-label={closeLabel} disabled={closeDisabled}><X aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" aria-label={closeLabel ?? translate(locale ?? "en", "confirmDialog", "close")} disabled={closeDisabled}><X aria-hidden="true" /></Button>
         </DialogClose>
       </DialogHeader>
       {children}

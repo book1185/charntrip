@@ -1,7 +1,8 @@
-# Itinerary Builder
+# Charntrip
 
-A Next.js 16 starter for planning trips, with Google sign-in, Prisma, and
-shadcn/ui ready to extend.
+Charntrip keeps trip dates, daily plans, bookings, travelers, and costs together
+in one shared workspace. Built with Next.js 16, Google sign-in, Prisma, and
+shadcn/ui.
 
 ## Get started
 
@@ -118,7 +119,7 @@ link expires or is disabled. Apply migration
 
 Use **Import JSON** in the trip library to start a trip, or **Edit JSON** in a trip to download a version 1 plan and apply changes. The editor includes a starter and field guidance.
 
-- Keep existing record IDs when updating. Use an alias like `new:car` to reference a new record elsewhere in the same import.
+- Keep existing record IDs when updating. Use an alias like `new:car` to reference a new record in another part of the same import.
 - A day accepts `"travelers": "all"` or a list of IDs. A stop with `"travelers": null` follows its day. Day `order` entries use `stop:<id>` and `booking:<id>`. When changing a stop's day or booking's range, update the affected order lists as well.
 - Stops can include `googleMapsUrl` for a direct map link, `endDate` (local calendar date), `startTimeZone` and `endTimeZone` (IANA identifiers such as `Asia/Tokyo`). `null` clears a time zone or resets the end to the start day. `trip.currency` sets the default for new costs with no currency.
 - Costs use `amount`, `perTraveler` with selected traveler IDs, or `shares` keyed by traveler ID. Leave date and other context fields out for a trip-wide cost.

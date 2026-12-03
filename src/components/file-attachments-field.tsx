@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, File, FileSpreadsheet, FileText, FileType, FolderArchive, Image as ImageIcon, LoaderCircle, Paperclip, Plus, Presentation, Trash2 } from "lucide-react";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -15,6 +16,7 @@ type UploadTicket = { fileName: string; fileUrl: string; uploadUrl: string; cont
 type Props = {
   tripId: string;
   name?: string;
+  locale?: string;
   defaultValue: AttachmentRecord[];
   disabled?: boolean;
   onUploadingChange?: (busy: boolean) => void;
@@ -63,16 +65,16 @@ function FileArtwork({ contentType, className }: { contentType: string; classNam
   return <span className={className} data-file-kind={kind}><Icon size={18} aria-hidden="true" /></span>;
 }
 
-function initialAttachmentName(name: string) {
+function initialAttachmentName(name: string, fallback: string) {
   const trimmed = name.trim();
-  if (trimmed.length <= 180) return trimmed || "File";
+  if (trimmed.length <= 180) return trimmed || fallback;
   const extensionStart = trimmed.lastIndexOf(".");
   const extension = extensionStart > 0 && trimmed.length - extensionStart <= 12 ? trimmed.slice(extensionStart) : "";
   return extension ? `${trimmed.slice(0, 180 - extension.length)}${extension}` : trimmed.slice(0, 180);
 }
 
-function uniqueAttachmentName(name: string, usedNames: Set<string>) {
-  const label = initialAttachmentName(name);
+function uniqueAttachmentName(name: string, usedNames: Set<string>, fallback: string) {
+  const label = initialAttachmentName(name, fallback);
   if (!usedNames.has(label.toLowerCase())) return label;
 
   const extensionStart = label.lastIndexOf(".");
@@ -107,7 +109,8 @@ function AttachmentArtwork({ attachment }: { attachment: DraftAttachment }) {
   return <FileArtwork contentType={attachment.contentType} className="file-attachment-artwork" />;
 }
 
-export function FileAttachmentsField({ tripId, name = "attachments", defaultValue, disabled = false, onUploadingChange }: Props) {
+export function FileAttachmentsField({ tripId, name = "attachments", locale = "en", defaultValue, disabled = false, onUploadingChange }: Props) {
+  const thai = locale === "th";
   const fileInput = useRef<HTMLInputElement>(null);
   const pickerHintId = useId();
   const uploadedNames = useRef(new Set<string>());
@@ -129,7 +132,7 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
     const usedNames = new Set(attachments.map(({ name }) => name.trim().toLowerCase()));
     setError("");
     if (selected.length + attachments.length > 30) {
-      setError("Keep up to 30 files on one trip item.");
+      setError(translate(thai, "fileAttachmentsField", "keepUpTo30FilesOnOneTripItem"));
       return;
     }
 
@@ -137,15 +140,15 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
     for (const [index, file] of selected.entries()) {
       const contentType = tripFileContentType(file);
       if (!contentType) {
-        setError(`${file.name}: choose a photo, PDF, Word, Excel, PowerPoint, text, calendar or ZIP file.`);
+        setError(translate(thai, "fileAttachmentsField", "filenameChooseAPhotoPdfWordExcelPowerpointTextCalendarOrZipFile", { "fileName": file.name }));
         continue;
       }
       if (!file.size || file.size > MAX_TRIP_FILE_BYTES) {
-        setError(`${file.name}: choose a file up to 15 MB.`);
+        setError(translate(thai, "fileAttachmentsField", "filenameChooseAFileUpTo15Mb", { "fileName": file.name }));
         continue;
       }
 
-      setUploadProgress(`Uploading ${index + 1} of ${selected.length}…`);
+      setUploadProgress(translate(thai, "fileAttachmentsField", "uploadingIndex1OfSelectedlength", { "index1": index + 1, "selectedLength": selected.length }));
       try {
         const ticketResponse = await fetch(`/api/trips/${encodeURIComponent(tripId)}/files`, {
           method: "POST",
@@ -154,7 +157,7 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
         });
         const ticketBody = await ticketResponse.json().catch(() => null) as UploadTicket | null;
         if (!ticketResponse.ok || !ticketBody?.uploadUrl || !ticketBody.fileUrl || !ticketBody.fileName) {
-          throw new Error(ticketBody?.error || "Could not prepare this upload.");
+          throw new Error(translate(thai, "fileAttachmentsField", "prepareUploadFailed"));
         }
 
         const uploadResponse = await fetch(ticketBody.uploadUrl, {
@@ -162,12 +165,12 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
           headers: { "Content-Type": contentType },
           body: file,
         });
-        if (!uploadResponse.ok) throw new Error("Storage could not save this file. Try again.");
+        if (!uploadResponse.ok) throw new Error(translate(thai, "fileAttachmentsField", "storageCouldNotSaveThisFileTryAgain"));
 
         const previewUrl = isTripImageType(contentType) ? URL.createObjectURL(file) : undefined;
         if (previewUrl) previewUrls.current.add(previewUrl);
         uploadedNames.current.add(ticketBody.fileName);
-        const label = uniqueAttachmentName(file.name, usedNames);
+        const label = uniqueAttachmentName(file.name, usedNames, translate(thai, "fileAttachmentsField", "file"));
         usedNames.add(label.toLowerCase());
         setAttachments((current) => [...current, {
           fileName: ticketBody.fileName,
@@ -179,8 +182,8 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
           staged: true,
           previewUrl,
         }]);
-      } catch (uploadError) {
-        setError(uploadError instanceof Error ? uploadError.message : "Could not upload this file.");
+      } catch {
+        setError(translate(thai, "fileAttachmentsField", "uploadFailed"));
       }
     }
 
@@ -217,8 +220,8 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
   }));
   const busy = Boolean(uploadProgress);
 
-  return <section className="file-attachments-field" aria-label="Attachments">
-    <Input ref={fileInput} className="file-attachments-native-input" type="file" multiple accept={TRIP_FILE_ACCEPT} aria-label="Choose files to attach" disabled={disabled || busy} onChange={(event) => {
+  return <section className="file-attachments-field" aria-label={translate(thai, "fileAttachmentsField", "attachments")}>
+    <Input ref={fileInput} className="file-attachments-native-input" type="file" multiple accept={TRIP_FILE_ACCEPT} aria-label={translate(thai, "fileAttachmentsField", "chooseFilesToAttach")} disabled={disabled || busy} onChange={(event) => {
       const files = event.currentTarget.files;
       if (files?.length) void uploadFiles(files);
     }} />
@@ -229,30 +232,30 @@ export function FileAttachmentsField({ tripId, name = "attachments", defaultValu
       setDragging(false);
       if (!disabled && !busy && event.dataTransfer.files.length) void uploadFiles(event.dataTransfer.files);
     }}>
-      <Button type="button" variant="ghost" className="file-picker-button" aria-label="Attach files" aria-describedby={pickerHintId}
+      <Button type="button" variant="ghost" className="file-picker-button" aria-label={translate(thai, "fileAttachmentsField", "attachFiles")} aria-describedby={pickerHintId}
         disabled={disabled || busy} onClick={() => fileInput.current?.click()}>
         <Paperclip className="file-picker-icon" aria-hidden="true" />
         <span className="file-dropzone-copy">
-          <strong>Attach files</strong>
-          <span id={pickerHintId}>Photos, PDFs, and other files · up to 15 MB each</span>
+          <strong>{translate(thai, "fileAttachmentsField", "attachFiles")}</strong>
+          <span id={pickerHintId}>{translate(thai, "fileAttachmentsField", "photosPdfsAndOtherFilesUpTo15MbEach")}</span>
         </span>
         {busy ? <LoaderCircle className="image-upload-spinner" aria-hidden="true" /> : <Plus aria-hidden="true" />}
       </Button>
     </div>
     {busy && <p className="field-hint" role="status">{uploadProgress}</p>}
-    {attachments.length > 0 && <p className="file-attachments-hint">Edit names below; duplicate names get a number. Formats stay visible in the itinerary.</p>}
+    {attachments.length > 0 && <p className="file-attachments-hint">{translate(thai, "fileAttachmentsField", "editNamesBelowDuplicateNamesGetANumberFormatsStayVisibleInTheItinerary")}</p>}
     {attachments.length > 0 && <ul className="file-attachment-list">
       {attachments.map((attachment) => <li className="file-attachment-row" key={attachment.fileName}>
         <AttachmentArtwork attachment={attachment} />
         <span className="file-attachment-copy">
           {disabled
             ? <strong title={attachment.name}>{attachment.name}</strong>
-            : <Input className="file-attachment-label" aria-label={`Display name for ${attachment.name}`} title={attachment.name} required maxLength={180} value={attachment.name} onChange={(event) => renameAttachment(attachment.fileName, event.currentTarget.value)} />}
-          <small><span className="file-format-label">{attachmentFormat(attachment.contentType)}</span> · {formatBytes(attachment.sizeBytes)}{attachment.staged ? " · Ready to save" : ""}</small>
+            : <Input className="file-attachment-label" aria-label={`${translate(thai, "fileAttachmentsField", "displayNameFor")} ${attachment.name}`} title={attachment.name} required maxLength={180} value={attachment.name} onChange={(event) => renameAttachment(attachment.fileName, event.currentTarget.value)} />}
+          <small><span className="file-format-label">{attachmentFormat(attachment.contentType)}</span> · {formatBytes(attachment.sizeBytes)}{attachment.staged ? (translate(thai, "fileAttachmentsField", "readyToSave")) : ""}</small>
         </span>
         <span className="file-attachment-actions">
-          {!attachment.staged && <a className="file-attachment-open" href={attachment.url} target="_blank" rel="noreferrer" aria-label={`Open ${attachment.name}`}><ExternalLink size={16} /></a>}
-          <Button type="button" variant="ghost" size="icon" className="file-attachment-remove" aria-label={`Remove ${attachment.name}`} disabled={disabled || busy} onClick={() => removeAttachment(attachment.fileName)}><Trash2 size={16} /></Button>
+          {!attachment.staged && <a className="file-attachment-open" href={attachment.url} target="_blank" rel="noreferrer" aria-label={`${translate(thai, "fileAttachmentsField", "open")} ${attachment.name}`}><ExternalLink size={16} /></a>}
+          <Button type="button" variant="ghost" size="icon" className="file-attachment-remove" aria-label={`${translate(thai, "fileAttachmentsField", "remove")} ${attachment.name}`} disabled={disabled || busy} onClick={() => removeAttachment(attachment.fileName)}><Trash2 size={16} /></Button>
         </span>
       </li>)}
     </ul>}
@@ -276,7 +279,7 @@ function savedFileResource({ fileName, name, url, contentType, sizeBytes }: Atta
 function linkedFileResource(url: string, key: string, label?: string): FileResource {
   let fileName = "";
   try {
-    const path = new URL(url, "https://elsewhere.invalid").pathname;
+    const path = new URL(url, "https://example.invalid").pathname;
     fileName = decodeURIComponent(path.split("/").at(-1) ?? "");
   } catch {
     // Keep the saved link available even when its path cannot supply a filename.
@@ -292,8 +295,8 @@ function FileLinks({ files, thai = false }: { files: FileResource[]; thai?: bool
       const linked = sizeBytes === undefined;
       const opensInBrowser = linked || contentType === "application/pdf" || isTripImageType(contentType);
       const ActionIcon = opensInBrowser ? ExternalLink : Download;
-      const action = linked ? (thai ? "เปิดลิงก์" : "Open link")
-        : opensInBrowser ? (thai ? "เปิดดู" : "View") : (thai ? "ดาวน์โหลด" : "Download");
+      const action = linked ? (translate(thai, "fileAttachmentsField", "openLink"))
+        : opensInBrowser ? (translate(thai, "fileAttachmentsField", "view")) : (translate(thai, "fileAttachmentsField", "download"));
       return <a className="attached-file-link" key={key} href={url} target="_blank" rel="noreferrer">
         {canPreviewPhoto(contentType)
           ? <AttachedFilePreview key={url} src={url} />
@@ -302,7 +305,7 @@ function FileLinks({ files, thai = false }: { files: FileResource[]; thai?: bool
           <strong title={name}>{name}</strong>
           <small>
             <span className="file-format-label">{attachmentFormat(contentType)}</span>
-            <span>{linked ? (thai ? "ลิงก์ไฟล์" : "File link") : formatBytes(sizeBytes)}</span>
+            <span>{linked ? (translate(thai, "fileAttachmentsField", "fileLink")) : formatBytes(sizeBytes)}</span>
           </small>
         </span>
         <span className="attached-file-action"><span>{action}</span><ActionIcon size={14} aria-hidden="true" /></span>
@@ -319,11 +322,11 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const currentIndex = photos.findIndex(({ key }) => key === activeKey);
   const current = photos[currentIndex];
-  const photosLabel = thai ? "รูปภาพ" : "Photos";
-  const photoLabel = thai ? "รูปภาพ" : "Photo";
-  const unavailable = thai ? "แสดงตัวอย่างไม่ได้" : "Preview unavailable";
-  const nextLabel = thai ? "รูปถัดไป" : "Next photo";
-  const previousLabel = thai ? "รูปก่อนหน้า" : "Previous photo";
+  const photosLabel = translate(thai, "fileAttachmentsField", "photos");
+  const photoLabel = translate(thai, "fileAttachmentsField", "photo");
+  const unavailable = translate(thai, "fileAttachmentsField", "previewUnavailable");
+  const nextLabel = translate(thai, "fileAttachmentsField", "nextPhoto");
+  const previousLabel = translate(thai, "fileAttachmentsField", "previousPhoto");
 
   function movePhoto(step: number) {
     const next = photos[currentIndex + step];
@@ -335,8 +338,8 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
       <h5>{photosLabel} {photos.length > 1 && <span className="timeline-file-count">({photos.length})</span>}</h5>
       <ul className="timeline-photo-grid" role="list" aria-label={photosLabel}>
         {photos.map(({ key, name, url }) => {
-          const label = key === "cover" ? (thai ? "ดูรูปภาพ" : "View photo")
-            : (thai ? `ดูรูป ${name}` : `View ${name}`);
+          const label = key === "cover" ? (translate(thai, "fileAttachmentsField", "viewPhoto"))
+            : (translate(thai, "fileAttachmentsField", "viewName", { "name": name }));
           return <li key={key}>
             <button className="timeline-photo-trigger" type="button" aria-haspopup="dialog"
               aria-label={label}
@@ -353,7 +356,7 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
     </div>
     {current && <AppDialog className="timeline-photo-dialog"
       title={current.key === "cover" ? photoLabel : current.name}
-      closeLabel={thai ? "ปิดรูปภาพ" : "Close photo"}
+      closeLabel={translate(thai, "fileAttachmentsField", "closePhoto")}
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
@@ -375,7 +378,7 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
         </div>}
         <Button variant="outline" className="timeline-photo-original" asChild>
           <a href={current.url} target="_blank" rel="noreferrer">
-            {thai ? "เปิดรูปต้นฉบับ" : "Open original"}<ExternalLink aria-hidden="true" />
+            {translate(thai, "fileAttachmentsField", "openOriginal")}<ExternalLink aria-hidden="true" />
           </a>
         </Button>
       </div>
@@ -415,7 +418,7 @@ export function TimelineResources({ attachments, imageUrl, links, thai }: {
       <summary>
         <Paperclip size={16} aria-hidden="true" />
         <span className="timeline-file-summary">
-          <span>{thai ? "ไฟล์แนบ" : "Attachments"} <span className="timeline-file-count">({files.length})</span></span>
+          <span>{translate(thai, "fileAttachmentsField", "attachments")} <span className="timeline-file-count">({files.length})</span></span>
           <small>{formats.slice(0, 3).join(" · ")}{extraFormats > 0 && ` · +${extraFormats}`}</small>
         </span>
         <ChevronDown className="details-chevron" aria-hidden="true" />

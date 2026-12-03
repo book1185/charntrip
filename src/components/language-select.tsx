@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/messages";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -14,10 +15,10 @@ export function LanguageSelect({ language }: { language: "en" | "th" }) {
 
   return (
     <Select value={language} onValueChange={changeLanguage}>
-      <SelectTrigger aria-label={language === "th" ? "ภาษา" : "Language"} className="language-select-trigger"><SelectValue>{language === "th" ? "ไทย" : "English"}</SelectValue></SelectTrigger>
+      <SelectTrigger aria-label={translate(language === "th", "languageSelect", "language")} className="language-select-trigger"><SelectValue>{translate(language === "th", "languageSelect", language === "th" ? "thai" : "english")}</SelectValue></SelectTrigger>
       <SelectContent fitContent>
-        <SelectItem value="th">ไทย</SelectItem>
-        <SelectItem value="en">English</SelectItem>
+        <SelectItem value="th">{translate(language === "th", "languageSelect", "thai")}</SelectItem>
+        <SelectItem value="en">{translate(language === "th", "languageSelect", "english")}</SelectItem>
       </SelectContent>
     </Select>
   );

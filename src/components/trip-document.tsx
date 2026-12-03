@@ -1,11 +1,31 @@
-import { CalendarDays, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound } from "lucide-react";
-import type { AttachmentRecord, LinkRecord, TripRecord } from "@/app/trips/[tripId]/types";
+import { translate } from "@/lib/messages";
+import { CalendarDays, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound, Wallet } from "lucide-react";
+import type { AttachmentRecord, BookingRecord, LinkRecord, TripRecord } from "@/app/trips/[tripId]/types";
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 
 function safeHref(value: string | null) {
   return value && /^(https?:\/\/|\/(?![\\/]))/.test(value) ? value : undefined;
+}
+
+function bookingTiming(booking: BookingRecord, dayDate: string, thai: boolean) {
+  const isSingleDay = booking.startDate === booking.endDate;
+  if (dayDate === booking.startDate && booking.startTime) return { label: booking.startTime, isClockTime: true };
+  if (!isSingleDay && dayDate === booking.endDate && booking.endTime) return { label: booking.endTime, isClockTime: true };
+  if (dayDate === booking.startDate) {
+    const label = booking.kind === "STAY" ? (translate(thai, "tripDocument", "checkIn"))
+      : booking.kind === "RENTAL" ? (translate(thai, "tripDocument", "pickup")) : (translate(thai, "tripDocument", "starts"));
+    return { label, isClockTime: false };
+  }
+  if (dayDate === booking.endDate) {
+    const label = booking.kind === "STAY" ? (translate(thai, "tripDocument", "checkOut"))
+      : booking.kind === "RENTAL" ? (translate(thai, "tripDocument", "return")) : (translate(thai, "tripDocument", "ends"));
+    return { label, isClockTime: false };
+  }
+  const label = booking.kind === "STAY" ? (translate(thai, "tripDocument", "stay"))
+    : booking.kind === "RENTAL" ? (translate(thai, "tripDocument", "rental")) : (translate(thai, "tripDocument", "valid"));
+  return { label, isClockTime: false };
 }
 
 function Resources({ links = [], attachments = [] }: { links?: LinkRecord[]; attachments?: AttachmentRecord[] }) {
@@ -39,16 +59,15 @@ function MapAction({ location, url }: { location: string | null; url: string | n
 }
 
 export function TripDocument({
-  trip, locale, shared = false, expiresAt = null, privateAttachmentLinks = false,
+  trip, locale, shared = false, expiresAt = null,
 }: {
   trip: TripRecord;
   locale: string;
   shared?: boolean;
   expiresAt?: string | null;
-  privateAttachmentLinks?: boolean;
 }) {
   const thai = locale === "th";
-  const dateLocale = thai ? "th-TH" : "en-GB";
+  const dateLocale = locale.startsWith("th") ? "th-TH" : "en-GB";
   const dateFormat = new Intl.DateTimeFormat(dateLocale, {
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
   });
@@ -57,9 +76,9 @@ export function TripDocument({
   const date = (value: string) => dateFormat.format(new Date(`${value}T12:00:00Z`));
   const dateRange = (start: string, end: string | null) => end && end !== start ? `${date(start)} – ${date(end)}` : date(start);
   const money = (amount: string, currency: string) => `${numberFormat.format(Number(amount))} ${currency}`;
-  const dayLabel = (index: number) => thai ? `วันที่ ${index + 1}` : `Day ${index + 1}`;
-  const bookingsLabel = thai ? "การจอง" : "Bookings";
-  const costsLabel = thai ? "ค่าใช้จ่าย" : "Costs";
+  const dayLabel = (index: number) => translate(thai, "tripDocument", "dayIndex1", { "index1": index + 1 });
+  const bookingsLabel = translate(thai, "tripDocument", "bookings");
+  const costsLabel = translate(thai, "tripDocument", "costs");
   const coverHref = safeHref(trip.coverImageUrl);
   const bookingsById = new Map(trip.bookings.map(booking => [booking.id, booking]));
   const hasBookings = trip.bookings.length > 0;
@@ -69,7 +88,6 @@ export function TripDocument({
   return (
     <main className="trip-document-page" lang={locale}>
       <DocumentToolbar tripId={trip.id} tripTitle={trip.title} shared={shared} thai={thai} expiresAt={expiresAt} hasDays={trip.days.length > 0} />
-      {privateAttachmentLinks && <p className="document-private-note">{thai ? "ไฟล์แนบเปิดได้เฉพาะผู้ที่มีสิทธิ์เข้าถึงทริป" : "Attachments require access to the trip."}</p>}
 
       <article className="trip-document" aria-labelledby="document-title">
         <header className="document-cover">
@@ -77,8 +95,8 @@ export function TripDocument({
           <div className="document-meta">
             {trip.location && <span><MapPin size={16} aria-hidden="true" />{trip.location}</span>}
             {trip.startsOn && <span><CalendarDays size={16} aria-hidden="true" />{dateRange(trip.startsOn, trip.endsOn)}</span>}
-            {trip.days.length > 1 && <span><Route size={16} aria-hidden="true" />{trip.days.length} {thai ? "วัน" : "days"}</span>}
-            {trip.travelers.length > 0 && <span><UsersRound size={16} aria-hidden="true" />{trip.travelers.length} {thai ? "คน" : trip.travelers.length === 1 ? "traveler" : "travelers"}</span>}
+            {trip.days.length > 1 && <span><Route size={16} aria-hidden="true" />{trip.days.length} {translate(thai, "tripDocument", "days")}</span>}
+            {trip.travelers.length > 0 && <span><UsersRound size={16} aria-hidden="true" />{translate(locale, "tripDocument", trip.travelers.length === 1 ? "travelerCountOne" : "travelerCountMany", { count: trip.travelers.length })}</span>}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {coverHref && <img className="document-cover-photo" src={coverHref} alt="" />}
@@ -86,22 +104,26 @@ export function TripDocument({
         </header>
 
         {navigationItems > 1 && (
-          <nav className="document-index" data-wrap={navigationItems <= 6 || undefined} aria-label={thai ? "ไปยังส่วนต่าง ๆ ของทริป" : "Jump to a section"}>
-            {trip.days.map((day, index) => (
-              <a href={`#day-${day.id}`} key={day.id}>
-                {dayLabel(index)}
-                {trip.days.length > 1 && <time dateTime={day.date}>{indexDateFormat.format(new Date(`${day.date}T12:00:00Z`))}</time>}
-              </a>
-            ))}
-            {hasBookings && <a href="#document-bookings">{bookingsLabel}</a>}
-            {hasCosts && <a href="#document-costs">{costsLabel}</a>}
+          <nav className="document-index" aria-label={translate(thai, "tripDocument", "jumpToASection")}>
+            {trip.days.length > 0 && <div className="document-index-days" role="group" aria-label={translate(thai, "tripDocument", "tripDays")}>
+              {trip.days.map((day, index) => (
+                <a className="document-index-day" href={`#day-${day.id}`} key={day.id}>
+                  <span>{dayLabel(index)}</span>
+                  {trip.days.length > 1 && <time dateTime={day.date}>{indexDateFormat.format(new Date(`${day.date}T12:00:00Z`))}</time>}
+                </a>
+              ))}
+            </div>}
+            {(hasBookings || hasCosts) && <div className="document-index-sections" role="group" aria-label={translate(thai, "tripDocument", "tripDetails")}>
+              {hasBookings && <a className="document-index-section" href="#document-bookings"><Ticket size={16} aria-hidden="true" />{bookingsLabel}</a>}
+              {hasCosts && <a className="document-index-section" href="#document-costs"><Wallet size={16} aria-hidden="true" />{costsLabel}</a>}
+            </div>}
           </nav>
         )}
 
         {trip.days.length === 0 && (
           <div className="document-empty">
             {!coverHref && <TravelIllustration variant="map" className="document-empty-art" />}
-            <p>{thai ? "ยังไม่มีแผนการเดินทาง" : "No itinerary yet."}</p>
+            <p>{translate(thai, "tripDocument", "noItineraryYet")}</p>
           </div>
         )}
 
@@ -126,23 +148,24 @@ export function TripDocument({
                 {travelers.length > 0 && <p className="document-attendance"><UsersRound size={14} aria-hidden="true" /><span>{travelers.join(", ")}</span></p>}
               </header>
 
-              {entries.length === 0 && <p className="document-empty">{thai ? "ยังไม่มีจุดแวะวันนี้" : "No stops planned for this day."}</p>}
+              {entries.length === 0 && <p className="document-empty">{translate(thai, "tripDocument", "noStopsPlannedForThisDay")}</p>}
               {entries.length > 0 && (
                 <ol className="document-stops" role="list">
                   {entries.map(entry => {
                     if (entry.kind === "booking") {
                       const { booking } = entry;
                       const place = booking.location || booking.vendor;
+                      const timing = bookingTiming(booking, day.date, thai);
                       return (
                         <li className="document-stop" key={`booking-${booking.id}`}>
-                          <div className="document-time">
-                            {booking.startDate === day.date ? booking.startTime || bookingsLabel : thai ? "ต่อเนื่อง" : "Ongoing"}
+                          <div className={`document-time${timing.isClockTime ? "" : " document-time--booking-label"}`}>
+                            {timing.label}
                           </div>
                           <div className="document-stop-content">
                             <h3>{booking.title}</h3>
                             {place && <p className="document-route">{place}</p>}
-                            <a className="inline-action-link document-action document-map" href={`#booking-${booking.id}`}>
-                              <Ticket size={14} aria-hidden="true" /><span>{thai ? "ดูการจอง" : "Booking details"}</span>
+                            <a className="inline-action-link document-action document-booking-link" href={`#booking-${booking.id}`}>
+                              <span>{translate(thai, "tripDocument", "viewBooking")}</span>
                             </a>
                           </div>
                         </li>
@@ -167,17 +190,17 @@ export function TripDocument({
                           {item.notes && <p className="document-notes">{item.notes}</p>}
                           {imageHref && (
                             <figure className="document-photo-figure">
-                              <a className="document-photo-link" href={imageHref} target="_blank" rel="noopener noreferrer" aria-label={thai ? `เปิดรูปภาพของ ${item.title}` : `Open photo for ${item.title}`}>
+                              <a className="document-photo-link" href={imageHref} target="_blank" rel="noopener noreferrer" aria-label={translate(thai, "tripDocument", "openPhotoForItemtitle", { "itemTitle": item.title })}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img className="document-stop-photo" src={imageHref} alt="" loading="eager" />
-                                <span className="document-photo-open-hint"><ExternalLink size={12} aria-hidden="true" />{thai ? "เปิดรูป" : "Open photo"}</span>
+                                <span className="document-photo-open-hint"><ExternalLink size={12} aria-hidden="true" />{translate(thai, "tripDocument", "openPhoto")}</span>
                               </a>
                             </figure>
                           )}
                           <Resources links={item.links} attachments={item.attachments} />
                           {trip.moneyEntries.filter(cost => cost.itemId === item.id).map(cost => (
                             <p key={cost.id} className="document-inline-cost">
-                              <span>{cost.title}{cost.stage === "ESTIMATE" ? (thai ? " (ประมาณ)" : " (estimate)") : ""}</span>
+                              <span>{cost.title}{cost.stage === "ESTIMATE" ? (translate(thai, "tripDocument", "estimate")) : ""}</span>
                               <strong>{money(cost.amount, cost.currency)}</strong>
                             </p>
                           ))}
@@ -224,7 +247,7 @@ export function TripDocument({
               <div key={cost.id} className="document-cost">
                 <div>
                   <h3>{cost.title}</h3>
-                  <small>{cost.stage === "ESTIMATE" ? (thai ? "ประมาณ" : "Estimate") : (thai ? "ยอดจริง" : "Actual")}{cost.scope === "REFERENCE" ? (thai ? " · ราคาอ้างอิง" : " · Reference price") : ""}</small>
+                  <small>{cost.stage === "ESTIMATE" ? (translate(thai, "tripDocument", "estimate_23522")) : (translate(thai, "tripDocument", "actual"))}{cost.scope === "REFERENCE" ? (translate(thai, "tripDocument", "referencePrice")) : ""}</small>
                   <Resources attachments={cost.attachments} />
                 </div>
                 <strong>{money(cost.amount, cost.currency)}</strong>
