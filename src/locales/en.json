@@ -436,7 +436,7 @@
       "save": "Save",
       "couldNotChangeOrder": "Could not change the order.",
       "couldNotMoveStop": "Could not move this stop.",
-      "openingTrip": "Opening trip…",
+      "switchingTrip": "Switching trips…",
       "actionFailedCheckDetails": "Action failed. Check the details.",
       "dismissMessage": "Dismiss message",
       "itineraryUpdated": "Itinerary updated.",

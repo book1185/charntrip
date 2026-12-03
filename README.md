@@ -30,7 +30,10 @@ AUTH_SECRET=your-long-random-session-signing-secret
 
 Generate a secret with `openssl rand -base64 32`.
 
-`http://localhost:3000/auth/callback`
+`http://localhost:3000/callback`
+
+For the deployed app, register `https://charntrip.vercel.app/callback` as an
+authorized redirect URI in the same Google OAuth client used by Vercel.
 
 Google OAuth uses PKCE. The app validates the callback, reads the verified
 Google profile, and signs a seven-day HttpOnly session cookie locally. No

@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const state = randomBytes(32).toString("base64url");
   const verifier = randomBytes(32).toString("base64url");
   const challenge = createHash("sha256").update(verifier).digest("base64url");
-  const redirectUri = new URL("/auth/callback", request.url).toString();
+  const redirectUri = new URL("/callback", request.url).toString();
   const googleUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   googleUrl.search = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!,

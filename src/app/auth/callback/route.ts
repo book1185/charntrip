@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
           code,
           client_id: process.env.GOOGLE_CLIENT_ID!,
           client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-          redirect_uri: new URL("/auth/callback", request.url).toString(),
+          redirect_uri: new URL(request.nextUrl.pathname, request.url).toString(),
           grant_type: "authorization_code",
           code_verifier: verifier,
         }),

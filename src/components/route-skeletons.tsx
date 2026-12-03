@@ -34,18 +34,12 @@ function LoadingStatus() {
 
 async function LocalizedTripStatus() {
   const locale = await getLocale();
-  const message = translate(locale, "plannerClient", "openingTrip");
-  return <>
-    <span className="sr-only" role="status" lang={locale}>{message}</span>
-    <span className="planner-loading-message" aria-hidden="true" lang={locale}>{message}</span>
-  </>;
+  const message = translate(locale, "plannerClient", "switchingTrip");
+  return <span className="sr-only" role="status" lang={locale}>{message}</span>;
 }
 
 function TripStatus() {
-  return <Suspense fallback={<>
-    <span className="sr-only" role="status">Opening trip…</span>
-    <span className="planner-loading-message" aria-hidden="true">Opening trip…</span>
-  </>}><LocalizedTripStatus /></Suspense>;
+  return <Suspense fallback={<span className="sr-only" role="status">Switching trips…</span>}><LocalizedTripStatus /></Suspense>;
 }
 
 export function HomeSkeleton() {

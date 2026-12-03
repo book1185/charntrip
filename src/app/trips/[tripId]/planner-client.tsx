@@ -606,7 +606,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
 
   return (
     <main className="planner-main" aria-busy={switchingTrip || undefined}>
-      {switchingTrip && <div className="planner-route-progress" role="status"><span className="sr-only">{translate(thai, "plannerClient", "openingTrip")}</span></div>}
+      {switchingTrip && <div className="planner-route-progress" role="status"><span className="sr-only">{translate(thai, "plannerClient", "switchingTrip")}</span></div>}
       <section className="trip-hero" aria-labelledby="trip-title" data-overview-open={overviewOpen}>
         <div className="trip-hero-content">
           <div className="trip-hero-summary">

@@ -436,7 +436,7 @@
       "save": "บันทึก",
       "couldNotChangeOrder": "ไม่สามารถเปลี่ยนลำดับได้",
       "couldNotMoveStop": "ไม่สามารถย้ายรายการนี้ได้",
-      "openingTrip": "กำลังเปิดทริป…",
+      "switchingTrip": "กำลังเปลี่ยนทริป…",
       "actionFailedCheckDetails": "ดำเนินการไม่สำเร็จ โปรดตรวจสอบรายละเอียด",
       "dismissMessage": "ปิดข้อความ",
       "itineraryUpdated": "อัปเดตแผนการเดินทางแล้ว",
