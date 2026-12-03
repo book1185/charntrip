@@ -14,8 +14,10 @@ export async function GET(request: NextRequest) {
   const state = request.nextUrl.searchParams.get("state");
   const expectedState = request.cookies.get(OAUTH_STATE_COOKIE)?.value;
   const verifier = request.cookies.get(OAUTH_VERIFIER_COOKIE)?.value;
+  const configured = isGoogleAuthConfigured();
 
-  if (code && state && state === expectedState && verifier && isGoogleAuthConfigured()) {
+  if (code && state && state === expectedState && verifier && configured) {
+    let stage = "token_exchange";
     try {
       const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -30,11 +32,27 @@ export async function GET(request: NextRequest) {
         }),
         cache: "no-store",
       });
-      if (!tokenResponse.ok) throw new Error("Google token exchange failed.");
+      if (!tokenResponse.ok) {
+        let providerError: string | undefined;
+        try {
+          const body = (await tokenResponse.clone().json()) as { error?: unknown };
+          if (typeof body.error === "string" && /^[a-z0-9_.-]{1,64}$/i.test(body.error)) {
+            providerError = body.error;
+          }
+        } catch {
+          // The provider may return a non-JSON error response.
+        }
+        console.error("[Google OAuth] token exchange rejected", {
+          status: tokenResponse.status,
+          providerError,
+        });
+        throw new Error("Google token exchange failed.");
+      }
 
       const tokenData = (await tokenResponse.json()) as { access_token?: string };
       if (!tokenData.access_token) throw new Error("Google did not return an access token.");
 
+      stage = "profile_lookup";
       const profileResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
         headers: { Authorization: `Bearer ${tokenData.access_token}` },
         cache: "no-store",
@@ -58,7 +76,9 @@ export async function GET(request: NextRequest) {
           name: profile.name || profile.email.split("@")[0],
           ...(profile.picture ? { picture: profile.picture } : {}),
       };
+      stage = "account_sync";
       await syncAccount(user);
+      stage = "session_creation";
       const response = NextResponse.redirect(new URL("/trips", request.url));
       response.cookies.set(
         SESSION_COOKIE,
@@ -68,9 +88,22 @@ export async function GET(request: NextRequest) {
       response.cookies.delete(OAUTH_STATE_COOKIE);
       response.cookies.delete(OAUTH_VERIFIER_COOKIE);
       return response;
-    } catch {
+    } catch (error) {
+      console.error("[Google OAuth] callback failed", {
+        stage,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
       // Return to the sign-in page without exposing provider responses or credentials.
     }
+  } else {
+    console.warn("[Google OAuth] callback validation failed", {
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      hasStateCookie: Boolean(expectedState),
+      stateMatches: Boolean(state && expectedState && state === expectedState),
+      hasVerifier: Boolean(verifier),
+      configured,
+    });
   }
 
   const response = NextResponse.redirect(new URL("/login?error=google", request.url));
