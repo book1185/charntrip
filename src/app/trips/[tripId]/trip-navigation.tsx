@@ -24,6 +24,10 @@ type TripNavigationProps = {
 export function TripNavigation({ trips, currentId, locale, canCreate, labels, inSwitcher = false }: TripNavigationProps) {
   const pathname = usePathname();
   const activeTripId = pathname.split("/")[2] || currentId;
+  const currentTrip = trips.find((trip) => trip.id === activeTripId);
+  const recentTrips = currentTrip
+    ? [currentTrip, ...trips.filter((trip) => trip.id !== activeTripId).slice(0, 8)]
+    : trips.slice(0, 8);
   const newTrip = (
     <Button variant={inSwitcher ? "default" : "ghost"} className="new-trip-link" asChild>
       <Link href="/trips?new=1"><Plus aria-hidden="true" />{labels.newTrip}</Link>
@@ -34,7 +38,7 @@ export function TripNavigation({ trips, currentId, locale, canCreate, labels, in
     <>
       {!inSwitcher && <h2 className="trip-navigation-heading">{labels.recentTrips}</h2>}
       <nav className={inSwitcher ? "app-dialog-body trip-navigation-list" : "trip-navigation-list"} aria-label={labels.recentTrips}>
-        {trips.map((trip) => {
+        {recentTrips.map((trip) => {
           const current = trip.id === activeTripId;
           const subtitle = trip.location || formatTripRange(trip.startsOn, trip.endsOn, locale);
           const link = (

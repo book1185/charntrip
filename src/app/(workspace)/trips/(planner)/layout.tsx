@@ -1,25 +1,23 @@
 import type { ReactNode } from "react";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { getCurrentAccount } from "@/lib/accounts";
 import { getLocale, getMessages } from "@/lib/locale";
-import { getTripNavigationData } from "@/app/trips/[tripId]/navigation-data";
+import { getPlannerNavigationTrips } from "@/lib/planner-navigation-data";
 import { TripNavigation } from "@/app/trips/[tripId]/trip-navigation";
 import { TripSwitcher } from "@/app/trips/[tripId]/trip-switcher";
 
-export default async function TripLayout({ children, params }: { children: ReactNode; params: Promise<{ tripId: string }> }) {
-  const { tripId } = await params;
+export default async function PlannerLayout({ children }: { children: ReactNode }) {
   const [account, locale] = await Promise.all([getCurrentAccount(), getLocale()]);
   if (!account) redirect("/login");
 
-  const navigationData = await getTripNavigationData(tripId, account.id, account.role);
-  if (!navigationData) notFound();
+  const trips = await getPlannerNavigationTrips(account.id);
 
   const t = getMessages(locale);
   const labels = { recentTrips: t.recentTrips, newTrip: t.newTrip, allTrips: t.allTrips };
   const navigation = {
-    trips: navigationData.recentTrips,
-    currentId: navigationData.trip.id,
+    trips,
+    currentId: "",
     locale,
     canCreate: account.role !== "VIEWER",
     labels,
@@ -30,8 +28,8 @@ export default async function TripLayout({ children, params }: { children: React
       <AppHeader language={locale} page="trip" account={account} tripSwitcher={
         <TripSwitcher
           label={t.switchTrip}
-          tripTitle={navigationData.trip.title}
-          tripTitles={navigationData.recentTrips.map(({ id, title }) => ({ id, title }))}
+          tripTitle={t.switchTrip}
+          tripTitles={trips.map(({ id, title }) => ({ id, title }))}
           closeLabel={t.close}
         >
           <TripNavigation {...navigation} inSwitcher />
