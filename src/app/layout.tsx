@@ -23,14 +23,30 @@ const kanit = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://charntrip.vercel.app"),
   title: "Charntrip — plan your trip, day by day",
   applicationName: "Charntrip",
-  description: "Plan each day, with bookings, travelers, and costs together in one place.",
+  description: "Plan each day. Keep bookings and costs together.",
   openGraph: {
     title: "Charntrip — plan your trip, day by day",
-    description: "Plan each day, with bookings, travelers, and costs together in one place.",
+    description: "Plan each day. Keep bookings and costs together.",
     siteName: "Charntrip",
     type: "website",
+    images: [
+      {
+        url: "/kamakura-coast-og.jpg",
+        type: "image/jpeg",
+        width: 1200,
+        height: 630,
+        alt: "A train traveling along the Kamakura coast in Japan",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Charntrip — plan your trip, day by day",
+    description: "Plan each day. Keep bookings and costs together.",
+    images: ["/kamakura-coast-og.jpg"],
   },
 };
 

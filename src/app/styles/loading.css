@@ -273,17 +273,21 @@
   margin-top: 0;
 }
 .trips-library .loading-trip-row {
-  grid-template-columns: minmax(0, 1fr) 32px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   padding: 0;
-  border: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
 }
+.trips-library .loading-trip-copy { padding: var(--space-4); }
 .trips-library .loading-trip-cover {
   grid-column: 1 / -1;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.55;
-  border-radius: var(--radius);
+  aspect-ratio: var(--library-cover-ratio);
+  border-radius: 0;
 }
 @media (max-width: 760px) {
   .trips-library .loading-library-heading {

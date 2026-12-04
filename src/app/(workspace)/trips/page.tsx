@@ -1,7 +1,7 @@
 import { translate } from "@/lib/messages";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ListChecks, MapPin, Plus, Share2, UsersRound } from "lucide-react";
+import { CalendarDays, ListChecks, MapPin, Plus, Share2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/action-dialog";
 import { WorkspaceList } from "@/components/workspace-list";
@@ -92,44 +92,36 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             const dates = formatDates(trip.startsOn, trip.endsOn);
             const days = trip._count.days;
             const travelers = trip._count.travelers;
-            const hasTripMeta = Boolean(days > 0 || trip.location || travelers > 0 || !canCreate);
-            const hasTripSummary = Boolean(dates);
+            const location = trip.location?.trim();
+            const hasTripMeta = days > 0 || travelers > 0 || Boolean(location) || !canCreate;
             return { id: trip.id, terms: [trip.title, trip.location ?? "", canCreate ? "" : trip.owner.name], content: <article className="trip-row">
             <Link className="trip-row-link" href={`/trips/${trip.id}`}>
               <TripCover src={trip.coverImageUrl} itineraryDays={days} />
-              <span className="trip-details">
-                <span className="trip-row-heading">
-                  <strong>{trip.title}</strong>
-                  <span className="trip-row-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
-                </span>
-              </span>
+              <div className="trip-card-copy">
+                <h2>{trip.title}</h2>
+                {dates && <span className="trip-row-dates trip-detail-line">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  <span>{dates}</span>
+                </span>}
+              </div>
             </Link>
-            {(hasTripSummary || hasTripMeta) && <div className="trip-row-information">
-                {hasTripSummary && (
-                  <Link className="trip-row-summary" href={`/trips/${trip.id}`}>
-                    {dates && <span className="trip-row-dates">
-                      <CalendarDays size={16} aria-hidden="true" />
-                      <span>{dates}</span>
-                    </span>}
-                  </Link>
-                )}
-                {hasTripMeta && <div className="trip-row-meta">
-              {days > 0 && <span className="trip-row-days">
-                <ListChecks size={14} aria-hidden="true" />
-                {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
-              </span>}
-              {trip.location ? (
-                <span className="trip-row-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={trip.location} locale={locale} /></span>
-              ) : !canCreate && (
-                <span className="trip-detail-line">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>
+            {hasTripMeta && <div className="trip-card-meta">
+              {location && (
+                <span className="trip-card-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={location} locale={locale} /></span>
               )}
-              {travelers > 0 && (
-                <span className="trip-detail-line">
-                  <UsersRound size={14} aria-hidden="true" />
-                  {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
-                </span>
+              {(days > 0 || travelers > 0) && (
+                <div className="trip-card-facts">
+                  {days > 0 && <span className="trip-row-days">
+                    <ListChecks size={14} aria-hidden="true" />
+                    {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
+                  </span>}
+                  {travelers > 0 && <span className="trip-detail-line">
+                    <UsersRound size={14} aria-hidden="true" />
+                    {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
+                  </span>}
+                </div>
               )}
-                </div>}
+              {!canCreate && <span className="trip-detail-line">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>}
             </div>}
             {canCreate && <ActionDialog
               trigger={<Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(locale === "th", "workspaceTrips", "share")} ${trip.title}`}><Share2 aria-hidden="true" /></Button>}

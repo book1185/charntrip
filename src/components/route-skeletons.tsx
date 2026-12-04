@@ -72,7 +72,7 @@ export function TripLibrarySkeleton() {
       <div className="loading-library-heading"><Skeleton className="loading-title loading-title-short" /><div className="loading-library-actions"><Skeleton /><Skeleton /></div></div>
       <Skeleton className="loading-workspace-search" />
       <div className="loading-trip-list">
-        {[0, 1, 2].map((row) => <div className="loading-trip-row" key={row}><Skeleton className="loading-trip-cover" /><div className="loading-trip-copy"><Skeleton className="loading-trip-title" /><Skeleton className="loading-trip-meta" /><Skeleton className="loading-trip-meta loading-trip-meta-short" /></div><Skeleton className="loading-trip-arrow" /></div>)}
+        {[0, 1, 2].map((row) => <div className="loading-trip-row" key={row}><Skeleton className="loading-trip-cover" /><div className="loading-trip-copy"><Skeleton className="loading-trip-title" /><Skeleton className="loading-trip-meta" /><Skeleton className="loading-trip-meta loading-trip-meta-short" /></div></div>)}
       </div>
     </main>
   </div>;

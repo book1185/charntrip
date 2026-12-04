@@ -360,7 +360,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
             ? (translate(thai, "plannerClient", "reference"))
             : (translate(thai, "plannerClient", "estimate"))}</small>}
         </span>
-        {canEdit && <span className="row-edit-label" aria-hidden="true">{translate(locale, "plannerClient", "edit")}</span>}
       </>;
       return canEdit ? <button key={cost.id} type="button" className="timeline-cost-row"
         aria-label={`${translate(thai, "plannerClient", "editCost")}: ${cost.title}`}

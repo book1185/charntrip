@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 
 export function HeaderSurface({ page, children }: { page: string; children: ReactNode }) {
   const header = useRef<HTMLElement>(null);
+  const pathname = usePathname();
+  const headerPage = pathname === "/system/users" ? "users" : page;
 
   useEffect(() => {
     const element = header.current;
@@ -18,5 +21,5 @@ export function HeaderSurface({ page, children }: { page: string; children: Reac
     return () => window.removeEventListener("scroll", updateDepth);
   }, []);
 
-  return <header ref={header} className="app-header" data-page={page}>{children}</header>;
+  return <header ref={header} className="app-header" data-page={headerPage}>{children}</header>;
 }

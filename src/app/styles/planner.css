@@ -424,7 +424,7 @@ html[lang="th"] .trip-hero h1 { line-height: 1.2; letter-spacing: -.03em; }
 .timeline-cost-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "label detail" "action detail";
+  grid-template-areas: "label detail";
   align-items: center;
   gap: 3px 16px;
   min-width: 0;
@@ -438,13 +438,11 @@ html[lang="th"] .trip-hero h1 { line-height: 1.2; letter-spacing: -.03em; }
 button.timeline-cost-row { @apply cursor-pointer; }
 button.timeline-cost-row:hover { border-color: color-mix(in srgb, var(--primary) 24%, var(--border)); background: color-mix(in srgb, var(--secondary) 46%, var(--card)); }
 button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-div.timeline-cost-row { grid-template-areas: "label detail"; }
 .timeline-cost-label { grid-area: label; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--foreground); font-size: 15px; font-weight: 600; line-height: 1.35; }
 .timeline-cost-label svg { flex: none; color: var(--primary); }
 .timeline-cost-detail { grid-area: detail; display: grid; justify-items: end; align-content: center; gap: 4px; min-width: 0; text-align: end; }
 .timeline-cost-detail > strong { color: var(--foreground); font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 680; letter-spacing: -.015em; }
 .timeline-cost-detail .cost-state { justify-self: end; }
-.timeline-cost-row > .row-edit-label { grid-area: action; justify-self: start; align-self: center; }
 .timeline-materials {
   display: grid;
   gap: var(--space-3);
@@ -457,16 +455,14 @@ div.timeline-cost-row { grid-template-areas: "label detail"; }
 @media (max-width: 760px) {
   .timeline-cost-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "label label" "detail action";
+    grid-template-areas: "label label" "detail detail";
     gap: 8px 12px;
     min-height: 76px;
     padding: 11px 14px;
   }
-  div.timeline-cost-row { grid-template-areas: "label label" "detail detail"; }
   .timeline-cost-detail { display: flex; flex-wrap: wrap; justify-items: start; align-items: center; justify-content: flex-start; gap: 4px 8px; text-align: start; }
   .timeline-cost-detail .cost-state { justify-self: auto; }
   .timeline-cost-detail > strong { font-size: 15px; }
-  .timeline-cost-row > .row-edit-label { justify-self: end; }
 }
 .timeline-files { min-width: 0; overflow: clip; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .timeline-files > summary {
