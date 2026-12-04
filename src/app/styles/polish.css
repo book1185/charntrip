@@ -255,8 +255,11 @@
 }
 .ledger-details.disclosure-content {
   margin: 0 6px;
-  border: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 1px solid var(--border);
+  border-top-color: color-mix(in srgb, var(--primary) 14%, var(--border));
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--card);
 }
 .ledger-insights > .disclosure-content { margin-inline: 0; }
 .ledger-breakdown {
@@ -362,7 +365,16 @@
   .planner-main .ledger-list { gap: 0; }
   .planner-main .ledger-cost-row { border-radius: var(--radius-sm); background: transparent; }
   .planner-main .ledger-cost-row[aria-expanded="true"] { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
-  .planner-main .ledger-cost-row:hover { background: color-mix(in srgb, var(--muted) 76%, var(--card)); }
+  .planner-main .ledger-cost-row:hover:not([aria-expanded="true"]), .planner-main .ledger-cost-row:active { background: color-mix(in srgb, var(--secondary) 38%, var(--card)); }
+  .planner-main .ledger-cost-row[aria-expanded="true"], .planner-main .ledger-details { background: var(--card); }
+  .planner-main .ledger-cost-row[aria-expanded="true"] { border: 1px solid var(--border); border-bottom: 0; }
+  .planner-main .ledger-details { margin-inline: 0; border: 1px solid var(--border); border-top-color: color-mix(in srgb, var(--primary) 14%, var(--border)); }
+  .planner-main .ledger-details { grid-template-columns: minmax(0, 1fr); }
+  .planner-main .ledger-details > section:first-of-type,
+  .planner-main .ledger-details > section:not(:first-of-type),
+  .planner-main .ledger-details > .attached-files,
+  .planner-main .ledger-details-actions { grid-column: 1; grid-row: auto; }
+  .planner-main .ledger-details-actions { justify-content: flex-start; }
   .planner-main .ledger-cost-category { font-size: 11px; }
   .planner-main .ledger-cost-subtitle { gap: 6px; }
   .planner-main .ledger-cost-link { white-space: normal; overflow-wrap: anywhere; }
@@ -478,17 +490,36 @@
   height: 32px;
   color: var(--primary);
 }
+.trips-library .trip-row-information {
+  overflow: hidden;
+  margin-block-start: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.trips-library .trip-row-information .trip-row-summary {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.trips-library .trip-row-information .trip-row-summary:hover { background: var(--surface-subtle); }
 .trips-library .trip-row-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-1) var(--space-3);
-  margin-block-start: var(--space-2);
-  min-block-size: 1.5rem;
+  padding: var(--space-1) var(--space-3);
+  min-block-size: 52px;
 }
-.trips-library .trip-row-destination { align-items: center; margin: 0; }
+.trips-library .trip-row-summary + .trip-row-meta { border-block-start: 1px solid var(--border); }
+.trips-library .trip-row-destination { flex: 1 1 120px; align-items: center; margin: 0; }
+.trips-library .trip-row-destination .map-link { min-height: 44px; }
 .trips-library .trip-row-meta .trip-detail-line { align-items: center; }
 .trips-library .trip-row-meta .trip-detail-line svg { margin-top: 0; }
+.trips-library .trip-row-meta svg { color: var(--muted-foreground); }
+.trips-library .trip-row-days svg { color: var(--primary); }
 .trips-library .trip-share-trigger[data-slot="button"] {
   position: absolute;
   inset-block-start: 10px;

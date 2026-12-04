@@ -323,7 +323,7 @@
   .app-header[data-page="trip"] .app-header-actions { flex: 1; justify-content: flex-end; }
   .app-header .trip-switcher-trigger { padding-inline: 8px; }
   .account-trigger-name, .account-trigger-chevron { display: none; }
-  .app-header-actions :is(.language-select-trigger, .public-signin) { padding-inline: 8px; font-size: 13px; }
+  .app-header-actions :is(.language-select-trigger, .public-signin) { padding-inline: 8px; border-radius: 12px; font-size: 13px; }
   .app-header-actions .language-select-trigger { min-width: 0; }
 }
 

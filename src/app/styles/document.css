@@ -37,8 +37,8 @@
   gap: var(--space-2);
   max-width: var(--document-width);
   margin-inline: auto;
-  padding-block: var(--space-4);
-  border-block-end: 1px solid var(--border);
+  padding-block: var(--space-4) var(--space-5);
+  border-block-end: 0;
 }
 .document-toolbar > .brand { min-height: var(--target); font-size: 20px; }
 .document-toolbar .brand-mark { width: 32px; height: 32px; flex: none; }
@@ -308,7 +308,7 @@
 .document-empty-art { width: min(150px, 100%); margin-bottom: var(--space-3); }
 .document-booking, .document-cost { padding-block: var(--space-4); scroll-margin-block-start: var(--space-4); }
 .document-booking + .document-booking, .document-cost + .document-cost { border-top: 1px solid var(--border); }
-.document-booking:target { outline: 1px solid var(--border); outline-offset: 6px; border-radius: var(--radius-sm); }
+.document-booking:target { border-top: 0; outline: 1px solid var(--border); outline-offset: 6px; border-radius: var(--radius-sm); }
 .document-booking-heading, .document-cost { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(44%); gap: var(--space-1) var(--space-5); }
 .document-booking-meta { display: grid; align-content: start; gap: 2px; text-align: end; }
 .document-booking-meta, .document-cost small { color: var(--muted-foreground); font-size: var(--type-meta); line-height: 1.5; }
@@ -322,7 +322,7 @@
 
 @media screen and (max-width: 600px) {
   .trip-document-page { background: var(--card); }
-  .document-toolbar { flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .document-toolbar { flex-wrap: wrap; border-bottom: 0; }
   .document-toolbar-actions { margin-inline-start: auto; }
   .trip-document { padding: var(--space-6) 0 0; border: 0; border-radius: 0; }
   .document-index {

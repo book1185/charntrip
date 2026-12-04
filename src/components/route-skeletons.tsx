@@ -54,13 +54,14 @@ export function HomeSkeleton() {
 }
 
 export function AuthSkeleton() {
-  return <div className="home-page route-loading" aria-busy="true">
+  return <div className="auth-page route-loading" aria-busy="true">
     <LoadingStatus />
     <HeaderSkeleton page="auth" />
     <main className="loading-auth-layout">
-      <div className="loading-auth-panel"><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-paragraph" /><Skeleton className="loading-input" /><Skeleton className="loading-input" /><Skeleton className="loading-action" /><Skeleton className="loading-auth-link" /></div>
-      <Skeleton className="loading-auth-art" />
+      <div className="loading-auth-panel"><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-paragraph" /><Skeleton className="loading-action" /><Skeleton className="loading-auth-link" /></div>
+      <div className="loading-auth-art"><Skeleton className="loading-auth-place" /></div>
     </main>
+    <footer className="loading-auth-footer"><Skeleton className="loading-auth-note" /></footer>
   </div>;
 }
 

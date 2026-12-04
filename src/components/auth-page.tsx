@@ -19,6 +19,7 @@ export function AuthPage({ mode, configured, locale, messages: t }: { mode: "log
         </div>
         <TravelPreview locale={locale} />
       </main>
+      <footer className="auth-page-note">{t.caption}</footer>
     </div>
   );
 }

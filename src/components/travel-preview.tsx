@@ -31,6 +31,10 @@ export function TravelPreview({ locale, showRoute = false }: { locale: Locale; s
           </li>)}
         </ol>
       </figure>}
+      {!showRoute && <div className="preview-place-label">
+        <span className="preview-place-icon"><MapPin size={17} aria-hidden="true" /></span>
+        <span><small>{example}</small><strong>{place}</strong></span>
+      </div>}
     </div>
   );
 }

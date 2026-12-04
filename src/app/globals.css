@@ -155,3 +155,18 @@ html[lang="th"] { --app-font: var(--font-geist-sans), var(--font-kanit), sans-se
   textarea,
   select { font-size: 16px; }
 }
+
+input[data-temporal-input="true"] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@supports (-webkit-appearance: none) {
+  @media (hover: none) and (pointer: coarse) {
+    input[data-temporal-input="true"] { padding-inline: 0; }
+    input[data-temporal-input="true"]::-webkit-datetime-edit { padding-inline: 10px; }
+    input[data-temporal-input="true"]::-webkit-calendar-picker-indicator { margin-inline-end: 8px; }
+  }
+}

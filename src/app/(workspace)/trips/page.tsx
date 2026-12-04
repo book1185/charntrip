@@ -92,6 +92,8 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             const dates = formatDates(trip.startsOn, trip.endsOn);
             const days = trip._count.days;
             const travelers = trip._count.travelers;
+            const hasTripMeta = Boolean(days > 0 || trip.location || travelers > 0 || !canCreate);
+            const hasTripSummary = Boolean(dates);
             return { id: trip.id, terms: [trip.title, trip.location ?? "", canCreate ? "" : trip.owner.name], content: <article className="trip-row">
             <Link className="trip-row-link" href={`/trips/${trip.id}`}>
               <TripCover src={trip.coverImageUrl} itineraryDays={days} />
@@ -100,21 +102,22 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                   <strong>{trip.title}</strong>
                   <span className="trip-row-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
                 </span>
-                {(dates || days > 0) && (
-                  <span className="trip-row-summary">
+              </span>
+            </Link>
+            {(hasTripSummary || hasTripMeta) && <div className="trip-row-information">
+                {hasTripSummary && (
+                  <Link className="trip-row-summary" href={`/trips/${trip.id}`}>
                     {dates && <span className="trip-row-dates">
                       <CalendarDays size={16} aria-hidden="true" />
                       <span>{dates}</span>
                     </span>}
-                    {days > 0 && <span className="trip-row-days">
-                      <ListChecks size={14} aria-hidden="true" />
-                      {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
-                    </span>}
-                  </span>
+                  </Link>
                 )}
-              </span>
-            </Link>
-            <div className="trip-row-meta">
+                {hasTripMeta && <div className="trip-row-meta">
+              {days > 0 && <span className="trip-row-days">
+                <ListChecks size={14} aria-hidden="true" />
+                {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
+              </span>}
               {trip.location ? (
                 <span className="trip-row-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={trip.location} locale={locale} /></span>
               ) : !canCreate && (
@@ -126,7 +129,8 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                   {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
                 </span>
               )}
-            </div>
+                </div>}
+            </div>}
             {canCreate && <ActionDialog
               trigger={<Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(locale === "th", "workspaceTrips", "share")} ${trip.title}`}><Share2 aria-hidden="true" /></Button>}
               title={translate(locale === "th", "workspaceTrips", "shareTriptitle", { "tripTitle": trip.title })}

@@ -128,7 +128,7 @@ function CostDetails({ row, locale, canEdit, onEdit, onDelete, onViewSource }: O
     </section> : entry.payerName && <p>{copy.paidBy} {entry.payerName}</p>}
     <AttachedFiles attachments={entry.attachments} />
     {(canEdit || row.source) && <div className="ledger-details-actions">
-      {row.source && <Button type="button" variant="link" className="ledger-source-action" onClick={() => onViewSource(entry)}>
+      {row.source && <Button type="button" variant="ghost" className="ledger-source-action text-primary" onClick={() => onViewSource(entry)}>
         {row.source === "booking" ? copy.viewBooking : copy.viewItinerary}
       </Button>}
       {canEdit && <>

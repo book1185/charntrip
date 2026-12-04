@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { Messages } from "@/lib/locale";
@@ -35,6 +36,7 @@ export function AuthForm({ configured, messages: t }: AuthFormProps) {
         type="submit"
       >
         {pending ? t.googlePending : t.googleContinue}
+        <ArrowRight aria-hidden="true" />
       </Button>
     </form>
   );
