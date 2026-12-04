@@ -1,7 +1,7 @@
 import { translate } from "@/lib/messages";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, ListChecks, MapPin, Plus, Share2, UsersRound } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Plus, Share2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/action-dialog";
 import { WorkspaceList } from "@/components/workspace-list";
@@ -18,6 +18,7 @@ import { TripLibraryOptions } from "@/app/trips/[tripId]/plan-json-editor";
 import { createTrip, shareTrip } from "@/app/trips/actions";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToastOnMount } from "@/components/ui/toast";
 
 export const instant = false;
 
@@ -51,7 +52,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
 
   return (
       <main className="trips-content trips-library">
-        {errorMessage && <p className="system-notice" role="alert">{errorMessage}</p>}
+        {errorMessage && <ToastOnMount message={errorMessage} kind="error" clearParams="error" />}
         <div className="workspace-heading trip-library-heading">
           <div className="trip-library-heading-copy">
             <h1>{canCreate ? t.myTrips : t.sharedTrips}</h1>
@@ -93,7 +94,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             const days = trip._count.days;
             const travelers = trip._count.travelers;
             const location = trip.location?.trim();
-            const hasTripMeta = days > 0 || travelers > 0 || Boolean(location) || !canCreate;
+            const hasFooter = days > 0 || travelers > 0 || !canCreate;
             return { id: trip.id, terms: [trip.title, trip.location ?? "", canCreate ? "" : trip.owner.name], content: <article className="trip-row">
             <Link className="trip-row-link" href={`/trips/${trip.id}`}>
               <TripCover src={trip.coverImageUrl} itineraryDays={days} />
@@ -105,29 +106,26 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                 </span>}
               </div>
             </Link>
-            {hasTripMeta && <div className="trip-card-meta">
-              {location && (
-                <span className="trip-card-destination"><MapPin size={14} aria-hidden="true" /><MapLink location={location} locale={locale} /></span>
-              )}
-              {(days > 0 || travelers > 0) && (
-                <div className="trip-card-facts">
-                  {days > 0 && <span className="trip-row-days">
-                    <ListChecks size={14} aria-hidden="true" />
-                    {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
-                  </span>}
-                  {travelers > 0 && <span className="trip-detail-line">
-                    <UsersRound size={14} aria-hidden="true" />
-                    {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
-                  </span>}
-                </div>
-              )}
-              {!canCreate && <span className="trip-detail-line">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>}
-            </div>}
+            {location && (
+              <div className="trip-card-destination"><MapPin size={15} aria-hidden="true" /><MapLink location={location} locale={locale} /></div>
+            )}
+            {hasFooter && <footer className="trip-card-meta">
+              {days > 0 && <span className="trip-card-fact">
+                <Clock size={15} aria-hidden="true" />
+                {translate(locale, "workspaceTrips", days === 1 ? "dayCountOne" : "dayCountMany", { count: days })}
+              </span>}
+              {travelers > 0 && <span className="trip-card-fact">
+                <UsersRound size={15} aria-hidden="true" />
+                {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
+              </span>}
+              {!canCreate && <span className="trip-card-owner">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>}
+            </footer>}
             {canCreate && <ActionDialog
               trigger={<Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(locale === "th", "workspaceTrips", "share")} ${trip.title}`}><Share2 aria-hidden="true" /></Button>}
               title={translate(locale === "th", "workspaceTrips", "shareTriptitle", { "tripTitle": trip.title })}
               description={translate(locale === "th", "workspaceTrips", "shareAsViewOnly")}
               action={shareTrip}
+              successMessage={translate(locale, "workspaceTrips", "tripShared")}
               submit={viewers.length ? (translate(locale === "th", "workspaceTrips", "shareTrip")) : undefined}
               locale={locale}
             >

@@ -16,6 +16,7 @@ import { localizeUserMessage } from "@/lib/localize-message";
 import { applyTripJson } from "./actions";
 import { aiCategories, aiPlanImport, buildAiPrompt, parseAiPlan, type AiPlan, type AiStop } from "./ai-plan";
 import type { TripRecord } from "./types";
+import { useToast } from "@/components/ui/toast";
 
 export function AiPlannerButton({ trip = null, locale, variant = "outline", className }: {
   trip?: TripRecord | null;
@@ -45,7 +46,6 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
   const [plan, setPlan] = useState<AiPlan | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
   const [pending, setPending] = useState(false);
   const [discard, setDiscard] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -55,6 +55,7 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
   const manualPrompt = useRef<HTMLTextAreaElement>(null);
   const responseField = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const toast = useToast();
   const prompt = buildAiPrompt(details, trip, includeStops, refine);
   const dayCount = plan?.days.length ?? 0;
   const count = plan?.days.reduce((sum, day) => sum + day.stops.length, 0) ?? 0;
@@ -63,15 +64,13 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
   function go(next: number) {
     setStep(next);
     setError("");
-    setStatus("");
     setRepairText("");
     requestAnimationFrame(() => heading.current?.focus());
   }
   async function copy(value: string, kind: "prompt" | "repair") {
-    setRepairText("");
     try {
       await navigator.clipboard.writeText(value);
-      setStatus(translate(locale, "aiPlanner", kind === "prompt" ? "promptCopiedPasteItIntoYourAiChat" : "fixRequestCopied"));
+      toast({ kind: "success", message: translate(locale, "aiPlanner", kind === "prompt" ? "promptCopiedPasteItIntoYourAiChat" : "fixRequestCopied") });
     } catch {
       if (kind === "prompt") {
         if (promptPreview.current) promptPreview.current.open = true;
@@ -80,7 +79,7 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
       } else {
         setRepairText(value);
       }
-      setStatus(translate(locale, "aiPlanner", kind === "prompt" ? "automaticCopyIsUnavailableCopyThePromptManually" : "copyFixRequestManually"));
+      toast({ kind: "error", message: translate(locale, "aiPlanner", kind === "prompt" ? "automaticCopyIsUnavailableCopyThePromptManually" : "copyFixRequestManually") });
     }
   }
   function preparePrompt() {
@@ -98,7 +97,6 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
   }
   function replaceResponse(value: string) {
     setSource(value);
-    setStatus("");
     setRepairText("");
     setPlan(null);
     setError("");
@@ -126,10 +124,11 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
       const checked = parseAiPlan(JSON.stringify(plan));
       setPending(true); setError("");
       const result = await applyTripJson(trip?.id ?? null, aiPlanImport(checked, trip, refine));
-      if (!result.ok) { setError(localizeUserMessage(result.error, locale, translate(locale, "aiPlanner", "saveFailedCheckTrip")) || translate(locale, "aiPlanner", "saveFailedCheckTrip")); return; }
+      if (!result.ok) { toast({ kind: "error", message: localizeUserMessage(result.error, locale, translate(locale, "aiPlanner", "saveFailedCheckTrip")) || translate(locale, "aiPlanner", "saveFailedCheckTrip") }); return; }
+      toast({ kind: "success", message: translate(locale, "aiPlanner", "aiPlanSaved") });
       onClose();
       if (!trip && result.tripId) router.push(`/trips/${result.tripId}`); else router.refresh();
-    } catch (e) { setError(localizeUserMessage(e instanceof Error ? e.message : undefined, locale, translate(locale, "aiPlanner", "saveFailedCheckTrip")) ?? translate(locale, "aiPlanner", "saveFailedCheckTrip")); }
+    } catch (e) { toast({ kind: "error", message: localizeUserMessage(e instanceof Error ? e.message : undefined, locale, translate(locale, "aiPlanner", "saveFailedCheckTrip")) ?? translate(locale, "aiPlanner", "saveFailedCheckTrip") }); }
     finally { setPending(false); }
   }
   const steps = [translate(locale, "aiPlanner", "tripDetails"), translate(locale, "aiPlanner", "aiReply"), translate(locale, "aiPlanner", "review")];
@@ -146,7 +145,6 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
       </ol>
       <div className="app-dialog-body ai-plan-body" aria-busy={pending} inert={pending}>
         <h3 ref={heading} tabIndex={-1}>{[translate(locale, "aiPlanner", "whatShouldAiPlan"), translate(locale, "aiPlanner", "useYourAi"), translate(locale, "aiPlanner", "reviewBeforeSaving")][step]}</h3>
-        {status && <p className="ai-plan-status" role="status">{status}</p>}
         {error && step === 0 && <p className="ai-plan-error" role="alert">{error}</p>}
         {step === 0 && <div className="ai-plan-brief">
           {canRefine && <div className="app-field">
@@ -202,10 +200,10 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
               try {
                 const value = await navigator.clipboard.readText();
                 if (value.trim()) replaceResponse(value);
-                else setStatus(translate(locale, "aiPlanner", "yourClipboardIsEmpty"));
+                else toast({ kind: "info", message: translate(locale, "aiPlanner", "yourClipboardIsEmpty") });
               } catch {
                 responseField.current?.focus();
-                setStatus(translate(locale, "aiPlanner", "pasteIntoTheReplyFieldUsingYourKeyboard"));
+                toast({ kind: "info", message: translate(locale, "aiPlanner", "pasteIntoTheReplyFieldUsingYourKeyboard") });
               }
             }}><ClipboardPaste />{translate(locale, "aiPlanner", "pasteReply")}</Button>
             <Button variant="ghost" onClick={() => file.current?.click()}><FileUp />{translate(locale, "aiPlanner", "openFile")}</Button>
@@ -214,9 +212,9 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
               const selected = input.files?.[0];
               input.value = "";
               if (!selected) return;
-              if (selected.size > 450000) { setStatus(translate(locale, "aiPlanner", "chooseAFileUnder450Kb")); return; }
+              if (selected.size > 450000) { toast({ kind: "error", message: translate(locale, "aiPlanner", "chooseAFileUnder450Kb") }); return; }
               try { replaceResponse(await selected.text()); }
-              catch { setStatus(translate(locale, "aiPlanner", "couldNotOpenThatFile")); }
+              catch { toast({ kind: "error", message: translate(locale, "aiPlanner", "couldNotOpenThatFile") }); }
             }} />
           </div>
           {error && <div role="alert" className="ai-plan-error">
@@ -249,7 +247,6 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
             </article>; })}
           </section>)}
         </div>}
-        {error && step === 2 && <p className="ai-plan-error" role="alert">{error}</p>}
       </div>
       <div className="app-dialog-footer ai-plan-footer">
         {discard ? <>

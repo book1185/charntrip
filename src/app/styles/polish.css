@@ -503,32 +503,53 @@
   overflow-wrap: anywhere;
 }
 .trip-card-copy .trip-row-dates svg { flex-basis: 16px; }
-.trip-card-meta {
-  display: grid;
-  gap: var(--space-2);
-  margin-inline: var(--space-4);
-  padding-block: var(--space-3);
-  border-block-start: 1px solid var(--border);
-  font-size: var(--type-meta);
-  overflow-wrap: anywhere;
+.trip-row-link:has(+ .trip-card-destination) .trip-card-copy {
+  padding-block-end: var(--space-2);
 }
-.trip-card-facts {
+.trip-card-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-4);
+  margin-block-start: auto;
+  min-block-size: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--border);
+  border-end-start-radius: calc(var(--radius-panel) - 1px);
+  border-end-end-radius: calc(var(--radius-panel) - 1px);
+  background: var(--surface-subtle);
+  font-size: var(--type-meta);
+  line-height: 1.4;
 }
-.trip-card-facts .trip-row-days {
-  padding: 0;
-  border: 0;
-  background: transparent;
+.trip-card-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.trip-card-owner {
   color: var(--muted-foreground);
+  overflow-wrap: anywhere;
 }
-.trip-card-facts .trip-detail-line { align-items: center; }
-.trip-card-facts svg { margin: 0; }
-.trip-card-destination { display: flex; align-items: center; gap: 7px; color: var(--muted-foreground); }
-.trip-card-destination > svg { flex: none; }
-.trip-card-destination .map-link { min-height: 44px; }
+.trip-card-destination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 var(--space-4) var(--space-1);
+  font-size: var(--type-meta);
+  line-height: 1.4;
+}
+.trip-card-fact > svg,
+.trip-card-destination > svg {
+  flex: none;
+  color: var(--primary);
+}
+.trip-card-destination .map-link {
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  padding-block: var(--space-1);
+}
 .trips-library .trip-share-trigger[data-slot="button"] {
   position: absolute;
   inset-block-start: 10px;

@@ -43,9 +43,9 @@ export async function createTrip(formData: FormData) {
       } : undefined,
     },
     select: { id: true },
-  });
+  }).catch(() => redirect("/trips?error=create_failed"));
   revalidatePath("/trips");
-  redirect(`/trips/${trip.id}`);
+  redirect(`/trips/${trip.id}?created=1`);
 }
 
 export async function shareTrip(formData: FormData) {
@@ -54,12 +54,15 @@ export async function shareTrip(formData: FormData) {
   if (user.role === "VIEWER") redirect("/trips?error=read_only");
   const tripId = String(formData.get("tripId") ?? "");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!tripId || !email || email.length > 254) redirect("/trips?error=invalid");
+  if (!tripId || !email || email.length > 254) redirect("/trips?error=share_invalid");
   const db = getPrismaClient();
-  const trip = await db.trip.findFirst({ where: { id: tripId, ownerId: user.id }, select: { id: true } });
+  const trip = await db.trip.findFirst({ where: { id: tripId, ownerId: user.id }, select: { id: true } })
+    .catch(() => redirect("/trips?error=share_failed"));
   if (!trip) redirect("/trips?error=forbidden");
-  const target = await db.user.findUnique({ where: { email }, select: { id: true, role: true } });
+  const target = await db.user.findUnique({ where: { email }, select: { id: true, role: true } })
+    .catch(() => redirect("/trips?error=share_failed"));
   if (!target || target.role !== "VIEWER" || target.id === user.id) redirect("/trips?error=share_target");
-  await db.tripShare.upsert({ where: { tripId_userId: { tripId, userId: target.id } }, create: { tripId, userId: target.id }, update: {} });
+  await db.tripShare.upsert({ where: { tripId_userId: { tripId, userId: target.id } }, create: { tripId, userId: target.id }, update: {} })
+    .catch(() => redirect("/trips?error=share_failed"));
   revalidatePath("/trips");
 }

@@ -7,6 +7,7 @@ import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { isTripImageType, MAX_TRIP_FILE_BYTES, tripFileContentType, TRIP_FILE_ACCEPT, TRIP_FILE_TYPES, TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
 import type { AttachmentRecord, LinkRecord } from "@/app/trips/[tripId]/types";
 
@@ -119,6 +120,7 @@ export function FileAttachmentsField({ tripId, name = "attachments", locale = "e
   const [uploadProgress, setUploadProgress] = useState("");
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
 
   useEffect(() => () => {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);
@@ -130,6 +132,8 @@ export function FileAttachmentsField({ tripId, name = "attachments", locale = "e
   async function uploadFiles(files: FileList | File[]) {
     const selected = [...files];
     const usedNames = new Set(attachments.map(({ name }) => name.trim().toLowerCase()));
+    const uploadedNamesForToast: string[] = [];
+    const failedNamesForToast: string[] = [];
     setError("");
     if (selected.length + attachments.length > 30) {
       setError(translate(thai, "fileAttachmentsField", "keepUpTo30FilesOnOneTripItem"));
@@ -182,11 +186,25 @@ export function FileAttachmentsField({ tripId, name = "attachments", locale = "e
           staged: true,
           previewUrl,
         }]);
+        uploadedNamesForToast.push(file.name);
       } catch {
-        setError(translate(thai, "fileAttachmentsField", "uploadFailed"));
+        failedNamesForToast.push(file.name);
       }
     }
 
+    if (failedNamesForToast.length === 1) {
+      toast({ kind: "error", message: uploadedNamesForToast.length
+        ? translate(locale, "fileAttachmentsField", "someFilesUploadedOneFailed")
+        : translate(locale, "fileAttachmentsField", "filenameUploadFailedTryAgain", { fileName: failedNamesForToast[0] }) });
+    } else if (failedNamesForToast.length > 1) {
+      toast({ kind: "error", message: uploadedNamesForToast.length
+        ? translate(locale, "fileAttachmentsField", "someFilesUploadedSeveralFailed", { failed: failedNamesForToast.length })
+        : translate(locale, "fileAttachmentsField", "someFilesCouldNotBeUploadedTryAgain", { count: failedNamesForToast.length }) });
+    } else if (uploadedNamesForToast.length === 1) {
+      toast({ kind: "success", message: translate(locale, "fileAttachmentsField", "fileUploadedSaveToAttach") });
+    } else if (uploadedNamesForToast.length > 1) {
+      toast({ kind: "success", message: translate(locale, "fileAttachmentsField", "filesUploadedSaveToAttach", { count: uploadedNamesForToast.length }) });
+    }
     setUploadProgress("");
     onUploadingChange?.(false);
     if (fileInput.current) fileInput.current.value = "";

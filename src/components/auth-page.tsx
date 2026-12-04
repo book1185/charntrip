@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/app-header";
 import { TravelPreview } from "@/components/travel-preview";
+import { SamplePlannerIllustration } from "@/components/sample-planner-illustration";
+import { TripDetailsSummary } from "@/components/trip-details-summary";
 import { AuthForm } from "@/components/auth-form";
 import type { Locale, Messages } from "@/lib/locale";
 
@@ -17,6 +19,8 @@ export function AuthPage({ mode, configured, locale, messages: t }: { mode: "log
           <AuthForm configured={configured} messages={t} />
           <Link className="auth-alternate" href={isRegister ? "/login" : "/register"}>{isRegister ? t.alreadyAccount : t.planFirstTrip}</Link>
         </div>
+        <SamplePlannerIllustration messages={t} />
+        <TripDetailsSummary messages={t} className="auth-feature-summary" />
         <TravelPreview locale={locale} />
       </main>
       <footer className="auth-page-note">{t.caption}</footer>

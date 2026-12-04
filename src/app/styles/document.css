@@ -18,9 +18,16 @@
 .export-copy-row input { font-size: 13px; background: var(--card); }
 .export-dialog-footer { justify-content: space-between; gap: 12px; }
 .export-dialog-footer > :last-child { margin-left: auto; }
-.export-error { color: var(--destructive); font-size: 14px; }
-.export-message { color: var(--success); font-size: 14px; }
-.export-loading { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.export-settings-skeleton { --skeleton-base: color-mix(in srgb, var(--muted) 64%, var(--input)); --skeleton-glint: color-mix(in srgb, var(--card) 35%, var(--muted)); display: grid; gap: 16px; }
+.export-skeleton-copy { width: min(100%, 440px); height: 14px; }
+.export-skeleton-copy-short { width: min(58%, 250px); height: 12px; }
+.export-skeleton-field { display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 16px; }
+.export-skeleton-label { width: min(72%, 140px); height: 14px; }
+.export-skeleton-control { width: 100%; height: var(--target); border-radius: 16px; }
+.export-skeleton-result { display: grid; gap: 10px; padding: 16px; border-radius: 12px; background: var(--secondary); }
+.export-skeleton-result > div { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 4px; }
+.export-skeleton-url { height: var(--target); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, var(--skeleton-base)); }
+.export-skeleton-action { height: var(--target); border-radius: 14px; }
 .export-revoke-confirm { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
 .export-revoke-confirm p { flex-basis: 100%; font-size: 14px; line-height: 1.65; }
 
@@ -354,6 +361,7 @@
 }
 @media (max-width: 360px) {
   .export-expiry-field { grid-template-columns: 1fr; gap: 8px; }
+  .export-skeleton-field { grid-template-columns: 1fr; gap: 8px; }
 }
 
 @page { size: A4; margin: 16mm 16mm 20mm;

@@ -26,7 +26,7 @@ export async function changeRole(formData: FormData) {
     if (target.role === "SUPERADMIN" && role !== "SUPERADMIN" && await tx.user.count({ where: { role: "SUPERADMIN" } }) <= 1) return "last";
     await tx.user.update({ where: { id }, data: { role: role as typeof roles[number] } });
     return "saved";
-  });
+  }).catch(() => "failed" as const);
   revalidatePath("/system/users");
   revalidatePath("/trips");
   redirect(result === "saved" ? "/system/users?saved=1" : `/system/users?error=${result}`);

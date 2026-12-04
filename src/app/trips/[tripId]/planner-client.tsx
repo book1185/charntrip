@@ -20,6 +20,7 @@ import { DropdownMenu, OverflowMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
 import { AttachedFiles, TimelineResources } from "@/components/file-attachments-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { addCalendarDays, dayOffset, formatTripRange } from "@/lib/trip-dates";
@@ -247,21 +248,19 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   const [datesOpen, setDatesOpen] = useState(false);
   const [dayAttendanceDraft, setDayAttendanceDraft] = useState<{ dayId: string; ids: string[]; extraDayIds: string[] } | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [moveBookingId, setMoveBookingId] = useState<string | null>(null);
   const [moveStartDate, setMoveStartDate] = useState("");
   const [moveMissingDates, setMoveMissingDates] = useState<string[] | null>(null);
-  const [moveError, setMoveError] = useState("");
   const activePointer = useRef<{ ref: string; pointerId: number; x: number; y: number; moved: boolean } | null>(null);
   const dragFrame = useRef<number | null>(null);
   const dragPoint = useRef<{ x: number; y: number } | null>(null);
-  const [timelineAnnouncement, setTimelineAnnouncement] = useState("");
   const [dragPreview, setDragPreview] = useState<{ ref: string; target: DropTarget | null } | null>(null);
   const [orderDraft, setOrderDraft] = useState<{ trip: TripRecord; dayId: string; refs: string[] } | null>(null);
   const [orderSaving, setOrderSaving] = useState(false);
   const [moveStopDraft, setMoveStopDraft] = useState<{ item: ItemRecord; destination: string } | null>(null);
   const timelineSaving = useRef(false);
+  const toast = useToast();
 
   useEffect(() => () => {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
@@ -388,7 +387,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   function refreshAfterSave(dayId?: string) {
     if (dayId) setSelectedDayId(dayId);
     setEditor(null);
-    setNotice("");
     router.refresh();
   }
 
@@ -403,7 +401,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       return;
     }
     trigger.focus({ preventScroll: true });
-    setNotice("");
     setDayAttendanceDraft({ dayId: day.id, ids: day.travelerIds, extraDayIds: [] });
   }
 
@@ -411,14 +408,12 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     if (timelineSaving.current) return false;
     timelineSaving.current = true;
     setOrderSaving(true);
-    setNotice("");
-    setTimelineAnnouncement("");
     try {
       const result = await run();
-      if (!result.ok) setNotice(localizeUserMessage(result.error, locale, fallback) ?? fallback);
+      if (!result.ok) toast({ kind: "error", message: localizeUserMessage(result.error, locale, fallback) ?? fallback });
       return result.ok;
     } catch {
-      setNotice(fallback);
+      toast({ kind: "error", message: fallback });
       return false;
     } finally {
       timelineSaving.current = false;
@@ -436,7 +431,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     const previous = orderDraft;
     setOrderDraft({ trip, dayId, refs });
     if (await saveTimelineChange(() => reorderDayEntry(trip.id, dayId, ref, targetIndex), translate(locale, "plannerClient", "couldNotChangeOrder"))) {
-      setTimelineAnnouncement(translate(locale, "plannerClient", "movedToPosition", { position: targetIndex + 1, total: refs.length }));
+      toast({ kind: "success", message: translate(locale, "plannerClient", "movedToPosition", { position: targetIndex + 1, total: refs.length }) });
       router.refresh();
     } else setOrderDraft(previous);
   }
@@ -446,7 +441,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     if (saved) {
       setSelectedDayId(destination);
       const day = trip.days.find(({ id }) => id === destination);
-      if (day) setTimelineAnnouncement(translate(locale, "plannerClient", "stopMovedToDate", { date: formatDay(day.date, locale) }));
+      if (day) toast({ kind: "success", message: translate(locale, "plannerClient", "stopMovedToDate", { date: formatDay(day.date, locale) }) });
       setMoveStopDraft(null);
       router.refresh();
     }
@@ -508,18 +503,20 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     }
   }
 
-  function confirmChange(title: string, description: string, actionLabel: string, run: () => Promise<{ ok: boolean; error?: string }>) {
+  function confirmChange(title: string, description: string, actionLabel: string, run: () => Promise<{ ok: boolean; error?: string }>, successMessage: string) {
     setConfirmation({
       title,
       description,
       actionLabel,
+      successMessage,
       run: async () => {
         const result = await run();
         if (!result.ok) {
           const fallback = translate(locale, "plannerClient", "couldNotSaveThisChange");
-          setNotice(localizeUserMessage(result.error ?? fallback, locale, fallback) ?? fallback);
+          return { ok: false, errorMessage: localizeUserMessage(result.error ?? fallback, locale, fallback) ?? fallback };
         }
-        else router.refresh();
+        router.refresh();
+        return { ok: true };
       },
     });
   }
@@ -527,7 +524,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   async function submitBookingMove(confirmExtend = false) {
     if (!moveBookingId || !moveStartDate || busy) return;
     setBusy(true);
-    setMoveError("");
     try {
       const result = await moveBooking(trip.id, moveBookingId, moveStartDate, confirmExtend);
       if (result.confirmationRequired) {
@@ -536,15 +532,16 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       }
       if (!result.ok) {
         const fallback = translate(locale, "plannerClient", "couldNotMoveThisBooking");
-        setMoveError(localizeUserMessage(result.error ?? result.fieldErrors?.startDate ?? fallback, locale, fallback) ?? fallback);
+        toast({ kind: "error", message: localizeUserMessage(result.error ?? result.fieldErrors?.startDate ?? fallback, locale, fallback) ?? fallback });
         return;
       }
       setMoveBookingId(null);
       setMoveMissingDates(null);
       setMoveStartDate("");
+      toast({ kind: "success", message: translate(locale, "plannerClient", "bookingMoved") });
       router.refresh();
     } catch {
-      setMoveError(translate(locale, "plannerClient", "couldNotMoveThisBookingTryAgain"));
+      toast({ kind: "error", message: translate(locale, "plannerClient", "couldNotMoveThisBookingTryAgain") });
     } finally {
       setBusy(false);
     }
@@ -559,7 +556,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     setMoveBookingId(booking.id);
     setMoveStartDate(booking.startDate);
     setMoveMissingDates(null);
-    setMoveError("");
   }
 
   function attendanceForItem(item: ItemRecord, day: DayRecord) {
@@ -648,10 +644,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
           ))}
         </TabsList>
 
-      {notice && <div className="planner-notice" role="status"><span>{localizeUserMessage(notice, locale, translate(locale, "plannerClient", "actionFailedCheckDetails"))}</span><button type="button" aria-label={translate(thai, "plannerClient", "dismissMessage")} onClick={() => setNotice("")}><X size={15} /></button></div>}
-
       <TabsContent value="itinerary" forceMount className="planner-content itinerary-content">
-        <p className="sr-only" role="status">{localizeUserMessage(timelineAnnouncement, locale, translate(locale, "plannerClient", "itineraryUpdated")) ?? timelineAnnouncement}</p>
         <h2 className="sr-only">{translate(thai, "plannerClient", "itinerary")}</h2>
         {canEdit && !trip.days.some(day => day.items.length || day.bookings.length) && <div className="ai-plan-invitation"><div><strong>{translate(thai, "plannerClient", "startWithAnAiDraft")}</strong><p>{translate(thai, "plannerClient", "takeAPromptToYourAiThenBringThePlanHereToMakeItYours")}</p></div><AiPlannerButton trip={trip} locale={locale} /></div>}
         {selectedDay ? <>
@@ -678,7 +671,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                     <DropdownMenuItem disabled={orderSaving || selectedDayEntries.length < 2} onSelect={async () => {
                       if (await saveTimelineChange(() => sortDayByTime(trip.id, selectedDay.id), translate(locale, "plannerClient", "couldNotSortThisDay"))) {
                         setOrderDraft(null);
-                        setTimelineAnnouncement(translate(thai, "plannerClient", "daySortedByTime"));
+                        toast({ kind: "success", message: translate(locale, "plannerClient", "daySortedByTime") });
                         router.refresh();
                       }
                     }}><Clock3 />{translate(thai, "plannerClient", "sortByTime")}</DropdownMenuItem>
@@ -688,6 +681,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                       translate(thai, "plannerClient", "thisRemovesTheDaySStopsAndTheirAttachmentsBookingsStayInBookingsAndCostsKeepTheirCurrentSharesInBudget"),
                       translate(thai, "plannerClient", "deleteDay"),
                       () => deleteDay(trip.id, selectedDay.id),
+                      translate(locale, "plannerClient", "dayDeleted"),
                     )}><Trash2 />{translate(thai, "plannerClient", "deleteDay")}</DropdownMenuItem>
                 </ItineraryOptions>
               </div>}
@@ -731,7 +725,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 { label: translate(thai, "plannerClient", "addCost"), icon: Plus, action: () => setEditor({ kind: "money", itemId: item.id }) },
                 ...(trip.days.length > 1 ? [{
                   label: translate(thai, "plannerClient", "moveToDay"), icon: CalendarDays,
-                  action: () => { setNotice(""); setMoveStopDraft({ item, destination: "" }); },
+                  action: () => setMoveStopDraft({ item, destination: "" }),
                 }] : []),
                 { label: translate(thai, "plannerClient", "copyStop"), icon: Copy, action: () => setEditor({
                   kind: "item",
@@ -773,7 +767,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                   <ItineraryOptions className="timeline-entry-menu" label={translate(thai, "plannerClient", "actionsForTitle", { "title": title })} items={editorItems}>
                     <DropdownMenuItem disabled={orderSaving || entryIndex === 0} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex - 1)}><ArrowUp />{translate(thai, "plannerClient", "moveUp")}</DropdownMenuItem>
                     <DropdownMenuItem disabled={orderSaving || entryIndex === selectedDayEntries.length - 1} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex + 1)}><ArrowDown />{translate(thai, "plannerClient", "moveDown")}</DropdownMenuItem>
-                    {item && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => confirmChange(translate(locale, "plannerClient", "deleteStopConfirm", { title: item.title }), translate(thai, "plannerClient", "linkedCostsAndPaymentsStayInBudget"), translate(thai, "plannerClient", "deleteStop"), () => deleteItem(trip.id, item.id))}><Trash2 />{translate(thai, "plannerClient", "deleteStop")}</DropdownMenuItem></>}
+                    {item && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => confirmChange(translate(locale, "plannerClient", "deleteStopConfirm", { title: item.title }), translate(thai, "plannerClient", "linkedCostsAndPaymentsStayInBudget"), translate(thai, "plannerClient", "deleteStop"), () => deleteItem(trip.id, item.id), translate(locale, "plannerClient", "stopDeleted"))}><Trash2 />{translate(thai, "plannerClient", "deleteStop")}</DropdownMenuItem></>}
                   </ItineraryOptions>
                 </div>}
                 <div className="timeline-entry-details">
@@ -930,7 +924,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                         ]}
                         dangerItem={{
                           label: translate(thai, "plannerClient", "cancelBooking"), icon: X,
-                          action: () => confirmChange(translate(locale, "plannerClient", "cancelBookingConfirm", { title: booking.title }), translate(thai, "plannerClient", "theBookingWillBeMarkedCancelledAcrossTheTripYouCanRestoreItFromBookings"), translate(thai, "plannerClient", "cancelBooking"), () => setBookingStatus(trip.id, booking.id, "CANCELLED")),
+                          action: () => confirmChange(translate(locale, "plannerClient", "cancelBookingConfirm", { title: booking.title }), translate(thai, "plannerClient", "theBookingWillBeMarkedCancelledAcrossTheTripYouCanRestoreItFromBookings"), translate(thai, "plannerClient", "cancelBooking"), () => setBookingStatus(trip.id, booking.id, "CANCELLED"), translate(locale, "plannerClient", "bookingCancelled")),
                         }} />
                     </div>}
                   </div>
@@ -988,12 +982,12 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
           })}
         </div> : <EmptyState className="bookings-empty" illustration="bookings" variant="centered" icon={Ticket}
           title={translate(thai, "plannerClient", "noBookingsYet")} description={translate(thai, "plannerClient", "addAStayRentalOrPassItAppearsOnEveryDayItCovers")} />}
-        {cancelledBookings.length > 0 && <details className="cancelled-bookings"><summary>{translate(thai, "plannerClient", "cancelledBookings")} <span>{cancelledBookings.length}</span><ChevronDown className="details-chevron" aria-hidden="true" /></summary><div>{cancelledBookings.map((booking) => <div className="cancelled-booking-row" id={`planner-booking-${booking.id}`} tabIndex={-1} key={booking.id}><span>{booking.title}</span>{canEdit && <button type="button" onClick={async () => { const result = await setBookingStatus(trip.id, booking.id, "ACTIVE"); if (!result.ok) setNotice(localizeUserMessage(result.error ?? translate(locale, "plannerClient", "couldNotRestoreBooking"), locale, translate(locale, "plannerClient", "couldNotRestoreBooking")) ?? translate(locale, "plannerClient", "couldNotRestoreBooking")); else router.refresh(); }}>{translate(thai, "plannerClient", "restore")}</button>}</div>)}</div></details>}
+        {cancelledBookings.length > 0 && <details className="cancelled-bookings"><summary>{translate(thai, "plannerClient", "cancelledBookings")} <span>{cancelledBookings.length}</span><ChevronDown className="details-chevron" aria-hidden="true" /></summary><div>{cancelledBookings.map((booking) => <div className="cancelled-booking-row" id={`planner-booking-${booking.id}`} tabIndex={-1} key={booking.id}><span>{booking.title}</span>{canEdit && <button type="button" onClick={async () => { const result = await setBookingStatus(trip.id, booking.id, "ACTIVE"); if (!result.ok) toast({ kind: "error", message: localizeUserMessage(result.error ?? translate(locale, "plannerClient", "couldNotRestoreBooking"), locale, translate(locale, "plannerClient", "couldNotRestoreBooking")) ?? translate(locale, "plannerClient", "couldNotRestoreBooking") }); else { toast({ kind: "success", message: translate(locale, "plannerClient", "bookingRestored") }); router.refresh(); } }}>{translate(thai, "plannerClient", "restore")}</button>}</div>)}</div></details>}
       </TabsContent>
 
       <TabsContent value="budget" forceMount className="planner-content budget-content">
         <PlannerBudget trip={trip} locale={locale} canEdit={canEdit} onEdit={openEditor} onViewSource={viewCostSource}
-          onDelete={(id, title) => confirmChange(translate(thai, "plannerClient", "deleteTitle", { "title": title }), translate(thai, "plannerClient", "thisCostAndItsPaymentRecordsWillBeRemovedFromBudget"), translate(thai, "plannerClient", "deleteCost"), () => deleteMoneyEntry(trip.id, id))} />
+          onDelete={(id, title) => confirmChange(translate(thai, "plannerClient", "deleteTitle", { "title": title }), translate(thai, "plannerClient", "thisCostAndItsPaymentRecordsWillBeRemovedFromBudget"), translate(thai, "plannerClient", "deleteCost"), () => deleteMoneyEntry(trip.id, id), translate(locale, "plannerClient", "costDeleted"))} />
       </TabsContent>
 
       </Tabs>
@@ -1037,7 +1031,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                   <span>{formatDay(day.date, locale, { weekday: "short", month: "short", day: "numeric" })}{day.title && ` · ${day.title}`}</span>
                 </label>)}
               </details>}
-              {notice && <p className="editor-message" role="alert">{notice}</p>}
             </div>
             <div className="app-dialog-footer">
               <DialogClose asChild><Button variant="outline" disabled={busy}>{translate(thai, "plannerClient", "cancel")}</Button></DialogClose>
@@ -1045,16 +1038,16 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 const day = trip.days.find(({ id }) => id === dayAttendanceDraft.dayId);
                 if (!day) return;
                 setBusy(true);
-                setNotice("");
                 try {
                   const { extraDayIds, ids } = dayAttendanceDraft;
                   const result = await saveAttendance(trip.id, [day.id, ...extraDayIds], ids);
                   if (result.ok) {
+                    toast({ kind: "success", message: translate(locale, "plannerClient", "attendanceSaved") });
                     setDayAttendanceDraft(null);
                     router.refresh();
-                  } else setNotice(localizeUserMessage(result.error ?? translate(locale, "plannerClient", "couldNotSaveAttendance"), locale, translate(locale, "plannerClient", "couldNotSaveAttendance")) ?? translate(locale, "plannerClient", "couldNotSaveAttendance"));
+                  } else toast({ kind: "error", message: localizeUserMessage(result.error ?? translate(locale, "plannerClient", "couldNotSaveAttendance"), locale, translate(locale, "plannerClient", "couldNotSaveAttendance")) ?? translate(locale, "plannerClient", "couldNotSaveAttendance") });
                 } catch {
-                  setNotice(translate(locale, "plannerClient", "couldNotSaveAttendanceTryAgain"));
+                  toast({ kind: "error", message: translate(locale, "plannerClient", "couldNotSaveAttendanceTryAgain") });
                 } finally {
                   setBusy(false);
                 }
@@ -1076,7 +1069,6 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 <SelectContent>{trip.days.filter(({ id }) => id !== moveStopDraft.item.dayId).map((day) =>
                   <SelectItem key={day.id} value={day.id}>{formatDay(day.date, locale)}{day.title ? ` · ${day.title}` : ""}</SelectItem>)}</SelectContent>
               </Select>
-              {notice && <p className="editor-message" role="alert">{notice}</p>}
             </div>
             <div className="app-dialog-footer">
               <DialogClose asChild><Button type="button" variant="outline" disabled={orderSaving}>{translate(thai, "plannerClient", "cancel")}</Button></DialogClose>
@@ -1096,7 +1088,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
         router.refresh();
       }} />}
 
-      <Dialog open={Boolean(moveBookingId)} onOpenChange={(open) => { if (!open && !busy) { setMoveBookingId(null); setMoveMissingDates(null); setMoveError(""); } }}>
+      <Dialog open={Boolean(moveBookingId)} onOpenChange={(open) => { if (!open && !busy) { setMoveBookingId(null); setMoveMissingDates(null); } }}>
         <AppDialog title={translate(thai, "plannerClient", "moveBookingDates")} icon={<CalendarRange />}
           description={trip.bookings.find(({ id }) => id === moveBookingId)?.title} closeLabel={translate(thai, "plannerClient", "close")} closeDisabled={busy}>
           {(() => {
@@ -1105,10 +1097,9 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
             const shiftedEnd = moveStartDate ? addCalendarDays(moveStartDate, daysBetween(booking.startDate, booking.endDate)) : booking.endDate;
             return <>
               <div className="app-dialog-body move-booking-body">
-              <label className="planner-field"><span>{translate(thai, "plannerClient", "newStartDate")}</span><Input type="date" value={moveStartDate} disabled={busy} onChange={(event) => { setMoveStartDate(event.target.value); setMoveMissingDates(null); setMoveError(""); }} /></label>
+              <label className="planner-field"><span>{translate(thai, "plannerClient", "newStartDate")}</span><Input type="date" value={moveStartDate} disabled={busy} onChange={(event) => { setMoveStartDate(event.target.value); setMoveMissingDates(null); }} /></label>
               <div className="move-preview"><span>{translate(thai, "plannerClient", "newEndDate")}</span><strong>{shiftedEnd ? formatDay(shiftedEnd, locale, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : (translate(thai, "plannerClient", "chooseAStartDate"))}</strong></div>
               {moveMissingDates && <div className="confirmation-panel"><strong>{translate(locale, "plannerClient", "moveAddsDays", { count: moveMissingDates.length })}</strong><span>{moveMissingDates.map((date) => formatDay(date, locale, { month: "short", day: "numeric", year: "numeric" })).join(" · ")}</span></div>}
-              {moveError && <p className="editor-message" role="alert">{localizeUserMessage(moveError, locale, translate(locale, "plannerClient", "bookingMoveFailed"))}</p>}
               </div>
               <div className="app-dialog-footer"><DialogClose asChild><Button type="button" variant="outline" disabled={busy}>{translate(thai, "plannerClient", "cancel")}</Button></DialogClose><Button type="button" disabled={busy || !moveStartDate} onClick={() => void submitBookingMove(Boolean(moveMissingDates))}>{busy ? (translate(thai, "plannerClient", "moving")) : moveMissingDates ? (translate(thai, "plannerClient", "addDaysAndMove")) : (translate(thai, "plannerClient", "moveBooking"))}</Button></div>
             </>;

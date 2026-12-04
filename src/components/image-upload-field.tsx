@@ -5,6 +5,7 @@ import { useRef, useState, type InputHTMLAttributes } from "react";
 import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"]);
@@ -24,11 +25,10 @@ export function ImageUploadField({ tripId, name, defaultValue, locale = "en", di
   const fileInput = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
   const [uploading, setUploading] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const toast = useToast();
 
   async function uploadFile(file: File) {
-    setMessage("");
     setError("");
 
     if (!ACCEPTED_IMAGE_TYPES.has(file.type.toLowerCase())) {
@@ -60,9 +60,14 @@ export function ImageUploadField({ tripId, name, defaultValue, locale = "en", di
       if (!uploadResponse.ok) throw new Error(translate(thai, "imageUploadField", "supabaseCouldNotSaveThisImageTryASmallerFile"));
 
       setValue(ticketBody.imageUrl);
-      setMessage(translate(thai, "imageUploadField", "imageUploadedSaveTheFormToKeepIt"));
-    } catch {
-      setError(translate(thai, "imageUploadField", "uploadFailed"));
+      toast({ kind: "success", message: translate(thai, "imageUploadField", "imageUploadedSaveTheFormToKeepIt") });
+    } catch (cause) {
+      const specificMessages = [
+        translate(thai, "imageUploadField", "prepareUploadFailed"),
+        translate(thai, "imageUploadField", "supabaseCouldNotSaveThisImageTryASmallerFile"),
+      ];
+      const message = cause instanceof Error && specificMessages.includes(cause.message) ? cause.message : translate(thai, "imageUploadField", "uploadFailed");
+      toast({ kind: "error", message });
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = "";
@@ -70,7 +75,7 @@ export function ImageUploadField({ tripId, name, defaultValue, locale = "en", di
   }
 
   return <div className="image-upload-field">
-    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : (translate(thai, "imageUploadField", "imageUrl"))} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
+    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : (translate(thai, "imageUploadField", "imageUrl"))} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
     <div className="image-upload-actions">
       <Input ref={fileInput} className="image-upload-native-input" type="file" accept="image/avif,image/gif,image/jpeg,image/png,image/webp" aria-label={translate(thai, "imageUploadField", "chooseAnImage")} disabled={disabled || uploading} onChange={(event) => {
         const file = event.currentTarget.files?.[0];
@@ -80,10 +85,9 @@ export function ImageUploadField({ tripId, name, defaultValue, locale = "en", di
         {uploading ? <LoaderCircle size={16} className="image-upload-spinner" /> : <ImagePlus size={16} />}
         {uploading ? (translate(thai, "imageUploadField", "uploading")) : (translate(thai, "imageUploadField", "uploadImage"))}
       </Button>
-      {value && <Button type="button" variant="outline" className="image-remove-button" disabled={disabled || uploading} onClick={() => { setValue(""); setMessage(""); setError(""); }}><X size={16} />{translate(thai, "imageUploadField", "removeImage")}</Button>}
+      {value && <Button type="button" variant="outline" className="image-remove-button" disabled={disabled || uploading} onClick={() => { setValue(""); setError(""); }}><X size={16} />{translate(thai, "imageUploadField", "removeImage")}</Button>}
       <span className="image-upload-limit">{translate(thai, "imageUploadField", "jpgPngWebpGifOrAvifUpTo4Mb")}</span>
     </div>
-    {message && <small className="image-upload-message" role="status">{message}</small>}
     {error && <small className="image-upload-error" role="alert">{error}</small>}
   </div>;
 }

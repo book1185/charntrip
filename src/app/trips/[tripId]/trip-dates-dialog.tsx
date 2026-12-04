@@ -11,6 +11,7 @@ import { addCalendarDays, itineraryDateKeys, localDateKey, parseDateKey } from "
 import { addTripDates } from "./actions";
 import type { DayRecord } from "./types";
 import { localizeUserMessage } from "@/lib/localize-message";
+import { useToast } from "@/components/ui/toast";
 
 export function TripDatesDialog({ tripId, days, locale, onClose, onSaved }: {
   tripId: string;
@@ -25,7 +26,7 @@ export function TripDatesDialog({ tripId, days, locale, onClose, onSaved }: {
   const [startDate, setStartDate] = useState(() => lastDay ? addCalendarDays(lastDay, 1) : localDateKey());
   const [endDate, setEndDate] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
 
   const selectedEnd = endDate || startDate;
   const start = parseDateKey(startDate);
@@ -44,14 +45,17 @@ export function TripDatesDialog({ tripId, days, locale, onClose, onSaved }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || !calendar) return;
-    setMessage("");
     setSaving(true);
     try {
       const result = await addTripDates(tripId, startDate, endDate || undefined);
-      if (result.ok && result.dayId) onSaved(result.dayId);
-      else setMessage(localizeUserMessage(result.error ?? Object.values(result.fieldErrors ?? {})[0] ?? translate(locale, "tripDatesDialog", "couldNotAddThoseDates"), locale, translate(locale, "tripDatesDialog", "couldNotAddThoseDates")) ?? translate(locale, "tripDatesDialog", "couldNotAddThoseDates"));
+      if (result.ok && result.dayId) {
+        if (added.length) toast({ kind: "success", message: translate(locale, "tripDatesDialog", added.length === 1 ? "oneDateAdded" : "multipleDatesAdded", { count: added.length }) });
+        onSaved(result.dayId);
+      } else {
+        toast({ kind: "error", message: localizeUserMessage(result.error ?? Object.values(result.fieldErrors ?? {})[0] ?? translate(locale, "tripDatesDialog", "couldNotAddThoseDates"), locale, translate(locale, "tripDatesDialog", "couldNotAddThoseDates")) ?? translate(locale, "tripDatesDialog", "couldNotAddThoseDates") });
+      }
     } catch {
-      setMessage(translate(thai, "tripDatesDialog", "couldNotAddThoseDatesTryAgain"));
+      toast({ kind: "error", message: translate(thai, "tripDatesDialog", "couldNotAddThoseDatesTryAgain") });
     } finally {
       setSaving(false);
     }
@@ -62,9 +66,9 @@ export function TripDatesDialog({ tripId, days, locale, onClose, onSaved }: {
       <form id={formId} className="app-dialog-body planner-form" onSubmit={submit}>
         <div className="form-row">
           <label className="planner-field"><span>{translate(thai, "tripDatesDialog", "firstDate")}</span><Input type="date" required value={startDate}
-            onChange={(event) => { setStartDate(event.target.value); setMessage(""); }} disabled={saving} /></label>
+            onChange={(event) => setStartDate(event.target.value)} disabled={saving} /></label>
           <label className="planner-field"><span>{translate(thai, "tripDatesDialog", "lastDate")}</span><Input type="date" value={selectedEnd} min={startDate || undefined}
-            onChange={(event) => { setEndDate(event.target.value); setMessage(""); }} disabled={saving} /></label>
+            onChange={(event) => setEndDate(event.target.value)} disabled={saving} /></label>
         </div>
         <div className="date-preview" aria-live="polite">
           <CalendarPlus size={16} aria-hidden="true" />
@@ -73,7 +77,6 @@ export function TripDatesDialog({ tripId, days, locale, onClose, onSaved }: {
               : !added.length ? (translate(thai, "tripDatesDialog", "theseDatesAreAlreadyInTheItinerary"))
                 : translate(locale, "tripDatesDialog", addedDateMessage, { count: added.length })}</span>
         </div>
-        {message && <p className="field-error" role="alert">{message}</p>}
       </form>
       <div className="app-dialog-footer">
         <DialogClose asChild><Button type="button" variant="outline" disabled={saving}>{translate(thai, "tripDatesDialog", "cancel")}</Button></DialogClose>

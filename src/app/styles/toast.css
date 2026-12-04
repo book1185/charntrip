@@ -1,0 +1,39 @@
+.app-toast-viewport {
+  position: fixed;
+  z-index: 120;
+  inset: max(16px, env(safe-area-inset-top)) 16px auto auto;
+  display: grid;
+  width: min(420px, calc(100vw - 32px));
+  gap: 8px;
+  pointer-events: none;
+}
+.app-toast {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 10px 32px var(--shadow-color);
+  color: var(--foreground);
+  pointer-events: auto;
+  animation: app-toast-in 160ms ease-out;
+}
+.app-toast > svg { color: var(--success); }
+.app-toast--error > svg { color: var(--destructive); }
+.app-toast--info > svg { color: var(--tone-river); }
+.app-toast p { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.app-toast-dismiss[data-slot="button"] { width: 44px; height: 44px; }
+@keyframes app-toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 760px) {
+  .app-toast-viewport { inset-inline: 12px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toast { animation: none; }
+}

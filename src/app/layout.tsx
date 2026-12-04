@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { cookies } from "next/headers";
+import { ToastProvider } from "@/components/ui/toast";
 
 const geistSans = localFont({
   src: "./fonts/Geist.woff2",
@@ -59,7 +60,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const language = (await cookies()).get("language")?.value === "th" ? "th" : "en";
   return (
       <html lang={language} className={`${geistSans.variable} ${kanit.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><ToastProvider thai={language === "th"}>{children}</ToastProvider></body>
     </html>
   );
 }

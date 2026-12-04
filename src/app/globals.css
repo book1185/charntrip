@@ -9,6 +9,7 @@
 @import "./styles/polish.css";
 @import "./styles/loading.css";
 @import "./styles/document.css";
+@import "./styles/toast.css";
 
 :root {
   color-scheme: light;

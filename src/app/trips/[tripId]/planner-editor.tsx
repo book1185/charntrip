@@ -19,6 +19,7 @@ import { bookingIconGroups, defaultBookingIcon, type BookingIcon, type BookingKi
 import { addCalendarDays, dayOffset, parseDateKey } from "@/lib/trip-dates";
 import { cn } from "@/lib/utils";
 import { localizeUserMessage } from "@/lib/localize-message";
+import { useToast } from "@/components/ui/toast";
 import { saveTraveler, deleteBooking, saveBooking, saveItem, saveMoneyEntry, updateDay, updateTrip } from "./actions";
 import { transportModeGroups } from "./transport-modes";
 import { TimeZoneField } from "./time-zone-field";
@@ -242,7 +243,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [extendDates, setExtendDates] = useState<string[] | null>(null);
   const [pendingBooking, setPendingBooking] = useState<Record<string, string | string[] | undefined> | null>(null);
@@ -273,7 +274,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const [previousEditor, setPreviousEditor] = useState<EditorState | null>(null);
   if (previousEditor !== editor) {
     setPreviousEditor(editor);
-    setMessage("");
     setFieldErrors({});
     setExtendDates(null);
     setPendingBooking(null);
@@ -347,31 +347,37 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const handleResult = (result: ActionResult, dayId?: string) => {
     if (result.ok) {
       setPending(false);
+      const successKey = editor?.kind === "trip" ? "tripSaved"
+        : editor?.kind === "day" ? "daySaved"
+          : editor?.kind === "traveler" ? "travelerSaved"
+            : editor?.kind === "item" ? "stopSaved"
+              : editor?.kind === "booking" ? "bookingSaved" : "costSaved";
+      toast({ kind: "success", message: translate(locale, "plannerEditor", successKey) });
       onSaved(dayId);
       return true;
     }
     setPending(false);
-    if (result.fieldErrors) setFieldErrors(Object.fromEntries(Object.entries(result.fieldErrors).map(([key, value]) => [key, localizeUserMessage(value, locale)])) as Record<string, string>);
-    setMessage(localizeUserMessage(result.error, locale, translate(locale, "plannerEditor", "checkTheDetailsAndTryAgain")) ?? translate(locale, "plannerEditor", "checkTheDetailsAndTryAgain"));
+    const fieldErrors = Object.fromEntries(Object.entries(result.fieldErrors ?? {}).map(([key, value]) => [key, localizeUserMessage(value, locale)])) as Record<string, string>;
+    setFieldErrors(fieldErrors);
+    if (!Object.keys(fieldErrors).length) toast({ kind: "error", message: localizeUserMessage(result.error, locale, translate(locale, "plannerEditor", "checkTheDetailsAndTryAgain")) ?? translate(locale, "plannerEditor", "checkTheDetailsAndTryAgain") });
     return false;
   };
 
   async function saveEditor(run: () => Promise<ActionResult>, errorMessage: string, dayId?: string) {
     setPending(true);
-    setMessage("");
     setFieldErrors({});
     try {
       handleResult(await run(), dayId);
     } catch {
       setPending(false);
-      setMessage(errorMessage);
+      toast({ kind: "error", message: errorMessage });
     }
   }
 
   async function submitTrip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editor?.kind !== "trip") return;
-    if (formHasActiveFileUpload(event.currentTarget)) { setMessage(translate(locale, "plannerEditor", "waitForTheFileUploadToFinish")); return; }
+    if (formHasActiveFileUpload(event.currentTarget)) { toast({ kind: "error", message: translate(locale, "plannerEditor", "waitForTheFileUploadToFinish") }); return; }
     const form = new FormData(event.currentTarget);
     await saveEditor(() => updateTrip(trip.id, {
       title: String(form.get("title") ?? ""),
@@ -410,7 +416,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   async function submitItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editor?.kind !== "item") return;
-    if (formHasActiveFileUpload(event.currentTarget)) { setMessage(translate(locale, "plannerEditor", "waitForTheFileUploadToFinish")); return; }
+    if (formHasActiveFileUpload(event.currentTarget)) { toast({ kind: "error", message: translate(locale, "plannerEditor", "waitForTheFileUploadToFinish") }); return; }
     const form = new FormData(event.currentTarget);
     const dayId = String(form.get("dayId") ?? editor.dayId);
     const stopId = editor.copy ? undefined : editor.item?.id;
@@ -476,7 +482,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
         setPending(false);
         setPendingBooking(input);
         setExtendDates(result.missingDates ?? []);
-        setMessage("");
         return;
       }
       setExtendDates(null);
@@ -486,14 +491,14 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       setPending(false);
       setExtendDates(null);
       setPendingBooking(null);
-      setMessage(translate(locale, "plannerEditor", "couldNotSaveThisBookingTryAgain"));
+      toast({ kind: "error", message: translate(locale, "plannerEditor", "couldNotSaveThisBookingTryAgain") });
     }
   }
 
   async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editor?.kind !== "booking") return;
-    if (formHasActiveFileUpload(event.currentTarget)) { setMessage(translate(locale, "plannerEditor", "waitForTheFileUploadToFinish")); return; }
+    if (formHasActiveFileUpload(event.currentTarget)) { toast({ kind: "error", message: translate(locale, "plannerEditor", "waitForTheFileUploadToFinish") }); return; }
     const form = new FormData(event.currentTarget);
     const input: Record<string, string | string[] | undefined> = {
       id: editor.booking?.id,
@@ -514,21 +519,21 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       links: String(form.get("links") ?? ""),
       attachments: String(form.get("attachments") ?? "[]"),
     };
-    setPending(true); setMessage(""); setFieldErrors({});
+    setPending(true); setFieldErrors({});
     await runBooking(input);
   }
 
   async function submitMoneyEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editor?.kind !== "money") return;
-    if (formHasActiveFileUpload(event.currentTarget)) { setMessage(translate(locale, "plannerEditor", "waitForTheFileUploadToFinish")); return; }
+    if (formHasActiveFileUpload(event.currentTarget)) { toast({ kind: "error", message: translate(locale, "plannerEditor", "waitForTheFileUploadToFinish") }); return; }
     const form = new FormData(event.currentTarget);
     const contextParts = moneyContext.split(":", 2);
     const contextId = contextParts[1] ?? "";
     const selectedTravelerIds = costScope === "PERSONAL" ? [personalTravelerId].filter(Boolean)
       : costScope === "SHARED" && splitMode !== "UNASSIGNED" && !followsContext ? costTravelerIds : [];
     const shares = Object.fromEntries(selectedTravelerIds.map((id) => [id, costShares[id] || "0"]));
-    setPending(true); setMessage(""); setFieldErrors({});
+    setPending(true); setFieldErrors({});
     try {
       handleResult(await saveMoneyEntry(trip.id, {
         id: editor.entry?.id,
@@ -553,7 +558,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       }));
     } catch {
       setPending(false);
-      setMessage(translate(locale, "plannerEditor", "couldNotSaveThisCostTryAgain"));
+      toast({ kind: "error", message: translate(locale, "plannerEditor", "couldNotSaveThisCostTryAgain") });
     }
   }
 
@@ -562,7 +567,15 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       title: translate(locale, "plannerEditor", "deleteBookingConfirm", { title: booking.title }),
       description: translate(locale, "plannerEditor", "theBookingAndItsDayCardsWillBeRemovedLinkedCostsAndPaymentRecordsWillStayInBudgetForReview"),
       actionLabel: translate(locale, "plannerEditor", "deleteBooking"),
-      run: async () => { handleResult(await deleteBooking(trip.id, booking.id)); },
+      run: async () => {
+        const result = await deleteBooking(trip.id, booking.id);
+        if (result.ok) {
+          toast({ kind: "success", message: translate(locale, "plannerEditor", "bookingDeleted") });
+          onSaved();
+          return { ok: true };
+        }
+        return { ok: false, errorMessage: localizeUserMessage(result.error, locale, translate(locale, "plannerEditor", "couldNotDeleteBookingTryAgain")) ?? translate(locale, "plannerEditor", "couldNotDeleteBookingTryAgain") };
+      },
     });
   }
 
@@ -592,7 +605,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       closeLabel={translate(thai, "plannerEditor", "closeEditor")} closeDisabled={pending || uploadingFiles}>
       <div className="app-dialog-body">
       {!canEdit && <Message>{translate(locale, "plannerEditor", "thisTripIsViewOnly")}</Message>}
-      {message && !extendDates && <Message>{message}</Message>}
       {extendDates && <div className="confirmation-panel">
         <strong>{translate(locale, "plannerEditor", "bookingAddsDays", { count: extendDates.length })}</strong>
         <span>{extendDates.map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" })).join(" · ")}</span>
@@ -601,7 +613,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           <Button type="button" disabled={pending} onClick={async () => {
             if (!pendingBooking) return;
             setPending(true);
-            setMessage("");
             await runBooking(pendingBooking, true);
           }}>{pending ? translate(locale, "plannerEditor", "saving") : translate(locale, "plannerEditor", "addDaysAndSave")}</Button>
         </div>

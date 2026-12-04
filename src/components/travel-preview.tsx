@@ -3,7 +3,7 @@ import Image from "next/image";
 import { MapPin, Route } from "lucide-react";
 import type { Locale } from "@/lib/locale";
 
-const times = ["09:00", "12:30", "16:00"];
+export const travelPreviewTimes = ["09:00", "12:30", "16:00"] as const;
 
 export function TravelPreview({ locale, showRoute = false }: { locale: Locale; showRoute?: boolean }) {
   const { example, place, stops } = getMessages(locale).copy.travelPreview;
@@ -27,7 +27,7 @@ export function TravelPreview({ locale, showRoute = false }: { locale: Locale; s
           {stops.map((stop, index) => <li key={stop}>
             <MapPin size={13} aria-hidden="true" />
             <span>{stop}</span>
-            <time>{times[index]}</time>
+            <time>{travelPreviewTimes[index]}</time>
           </li>)}
         </ol>
       </figure>}

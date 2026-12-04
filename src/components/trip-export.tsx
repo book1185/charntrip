@@ -8,23 +8,42 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectTrigger, SelectContent, SelectItem, SelectValue } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { AppDialog } from "@/components/ui/app-dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 
 type PublicLink = { token: string; expiresAt: string | null; includeCosts: boolean; includeAttachments: boolean };
+
+function TripShareSettingsSkeleton({ label }: { label: string }) {
+  return <>
+    <span className="sr-only" role="status">{label}</span>
+    <div className="export-settings-skeleton" aria-busy="true">
+      <Skeleton className="export-skeleton-copy" />
+      <div className="export-skeleton-field"><Skeleton className="export-skeleton-label" /><Skeleton className="export-skeleton-control" /></div>
+      <div className="export-skeleton-result">
+        <Skeleton className="export-skeleton-label" />
+        <div><Skeleton className="export-skeleton-url" /><Skeleton className="export-skeleton-action" /><Skeleton className="export-skeleton-action" /></div>
+        <Skeleton className="export-skeleton-copy-short" />
+      </div>
+    </div>
+  </>;
+}
+
 export function TripExport({ tripId, canShare, thai }: { tripId: string; canShare: boolean; thai: boolean }) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<PublicLink | null>(null);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [now, setNow] = useState(0);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [expiry, setExpiry] = useState("7");
   const [custom, setCustom] = useState("");
   const [costs, setCosts] = useState(false);
   const [attachments, setAttachments] = useState(true);
   const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const toast = useToast();
   const endpoint = `/api/trips/${tripId}/public-link`;
   const dateLocale = thai ? "th-TH" : "en-GB";
   useEffect(() => {
@@ -43,15 +62,23 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
           setCustom(new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
         }
       }
-    }).catch(() => { if (active) setError(translate(thai, "tripExport", "couldNotLoadSharingSettingsCloseAndTryAgain")); }).finally(() => { if (active) setLoading(false); });
+    }).catch(() => {
+      if (active) {
+        setLoadFailed(true);
+        toast({ kind: "error", message: translate(thai, "tripExport", "couldNotLoadSharingSettingsTryAgain") });
+      }
+    }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [open, canShare, endpoint, thai]);
+  }, [open, canShare, endpoint, thai, loadAttempt, toast]);
   async function save(remove = false) {
-    setError(""); setMessage(""); setCopied(false);
+    setCopied(false);
     let expiresAt: string | null = null;
     if (!remove && expiry !== "never") {
       const date = expiry === "custom" ? new Date(custom) : new Date(Date.now() + Number(expiry) * 86400000);
-      if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) { setError(translate(thai, "tripExport", "chooseAnExpiryInTheFuture")); return; }
+      if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
+        toast({ kind: "error", message: translate(thai, "tripExport", "chooseAnExpiryInTheFuture") });
+        return;
+      }
       expiresAt = date.toISOString();
     }
     setPending(true);
@@ -60,9 +87,19 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setLink(remove ? null : data.link); setConfirmRevoke(false);
-      setMessage(remove ? (translate(thai, "tripExport", "linkDisabled")) : (translate(thai, "tripExport", "linkSaved")));
-    } catch { setError(translate(thai, "tripExport", "couldNotSaveYourSettingsTryAgain")); }
+      toast({ kind: "success", message: remove ? translate(thai, "tripExport", "linkDisabled") : translate(thai, "tripExport", "linkSaved") });
+    } catch { toast({ kind: "error", message: translate(thai, "tripExport", "couldNotSaveYourSettingsTryAgain") }); }
     finally { setPending(false); }
+  }
+  async function copyShareLink() {
+    setCopied(false);
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      toast({ kind: "success", message: translate(thai, "tripExport", "linkCopied") });
+    } catch {
+      toast({ kind: "error", message: translate(thai, "tripExport", "selectAndCopyTheLinkAbove") });
+    }
   }
   const sharePath = link ? `/share/${link.token}` : "";
   const shareUrl = link && typeof window !== "undefined" ? `${window.location.origin}${sharePath}` : "";
@@ -77,8 +114,7 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
       onClick={() => {
         setLoading(canShare);
         setLoaded(false);
-        setError("");
-        setMessage("");
+        setLoadFailed(false);
         setCopied(false);
         setConfirmRevoke(false);
         setNow(Date.now());
@@ -97,17 +133,16 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
             <p className="export-hint">{translate(thai, "tripExport", "choosePaperSizeAndPagesInThePrintDialog")}</p>
           </section>
           {canShare && <section className="export-link-section"><div className="export-section-heading"><Link2 /><div><h3>{translate(thai, "tripExport", "aLinkToYourItinerary")}</h3><p>{translate(thai, "tripExport", "anyoneWithTheLinkCanViewSavedChangesAppearAutomatically")}</p></div></div>
-            {loading ? <p className="export-loading"><LoaderCircle className="animate-spin" size={16} />{translate(thai, "tripExport", "loadingSettings")}</p> : <>
+            {loading ? <TripShareSettingsSkeleton label={translate(thai, "tripExport", "loadingSettings")} /> : loadFailed ? <Button variant="outline" onClick={() => { setLoadFailed(false); setLoading(true); setLoadAttempt(current => current + 1); }}>{translate(thai, "tripExport", "retryLoadingSettings")}</Button> : <>
               <p className="export-hint">{translate(thai, "tripExport", "usesTheCostAndAttachmentOptionsAboveEmailsAndPaymentDetailsStayPrivate")}</p>
               <div className="export-expiry-field"><label htmlFor="share-expiry">{translate(thai, "tripExport", "linkExpires")}</label><Select value={expiry} onValueChange={setExpiry} disabled={pending}><SelectTrigger id="share-expiry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">{translate(thai, "tripExport", "in24Hours")}</SelectItem><SelectItem value="7">{translate(thai, "tripExport", "in7Days")}</SelectItem><SelectItem value="30">{translate(thai, "tripExport", "in30Days")}</SelectItem><SelectItem value="custom">{translate(thai, "tripExport", "chooseDateTime")}</SelectItem><SelectItem value="never">{translate(thai, "tripExport", "never")}</SelectItem></SelectContent></Select></div>
               {expiry === "custom" && <label className="export-custom-expiry">{translate(thai, "tripExport", "dateTimeOnYourDevice")}<Input type="datetime-local" value={custom} onChange={event => setCustom(event.target.value)} disabled={pending} /></label>}
-              {link && <div className="export-share-result"><div className="export-share-state">{expired ? (translate(thai, "tripExport", "linkExpired")) : (translate(thai, "tripExport", "linkIsAvailable"))}</div><div className="export-copy-row"><Input value={shareUrl} readOnly aria-label={translate(thai, "tripExport", "shareLink")} onFocus={event => event.currentTarget.select()} /><Button variant="outline" size="icon" disabled={Boolean(expired)} aria-label={translate(thai, "tripExport", "copyLink")} onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setCopied(true); } catch { setError(translate(thai, "tripExport", "selectAndCopyTheLinkAbove")); } }}>{copied ? <Check /> : <Copy />}</Button><Button variant="ghost" size="icon" asChild><a href={sharePath} target="_blank" rel="noopener noreferrer" aria-label={translate(thai, "tripExport", "openSharedItinerary")}><ExternalLink /></a></Button></div><p className="export-hint" role="status">{copied ? (translate(thai, "tripExport", "linkCopied")) : link.expiresAt ? `${translate(thai, "tripExport", "availableUntil")} ${new Date(link.expiresAt).toLocaleString(dateLocale)}` : (translate(thai, "tripExport", "noExpiry"))}</p></div>}
+              {link && <div className="export-share-result"><div className="export-share-state">{expired ? (translate(thai, "tripExport", "linkExpired")) : (translate(thai, "tripExport", "linkIsAvailable"))}</div><div className="export-copy-row"><Input value={shareUrl} readOnly aria-label={translate(thai, "tripExport", "shareLink")} onFocus={event => event.currentTarget.select()} /><Button variant="outline" size="icon" disabled={Boolean(expired)} aria-label={translate(thai, "tripExport", "copyLink")} onClick={copyShareLink}>{copied ? <Check /> : <Copy />}</Button><Button variant="ghost" size="icon" asChild><a href={sharePath} target="_blank" rel="noopener noreferrer" aria-label={translate(thai, "tripExport", "openSharedItinerary")}><ExternalLink /></a></Button></div><p className="export-hint">{link.expiresAt ? `${translate(thai, "tripExport", "availableUntil")} ${new Date(link.expiresAt).toLocaleString(dateLocale)}` : (translate(thai, "tripExport", "noExpiry"))}</p></div>}
             </>}
           </section>}
-          {error && <p className="export-error" role="alert">{error}</p>}{message && <p className="export-message" role="status">{message}</p>}
           {confirmRevoke && <div className="export-revoke-confirm"><p>{translate(thai, "tripExport", "disableThisLinkRecipientsWillLoseAccessToTheItineraryAndItsAttachmentLinks")}</p><Button variant="outline" disabled={pending} onClick={() => setConfirmRevoke(false)}>{translate(thai, "tripExport", "cancel")}</Button><Button variant="destructive" disabled={pending} onClick={() => save(true)}>{translate(thai, "tripExport", "disableLink")}</Button></div>}
         </div>
-        {canShare && <div className="app-dialog-footer export-dialog-footer">{link && !confirmRevoke && <Button variant="ghost" className="text-destructive" disabled={pending || loading} onClick={() => setConfirmRevoke(true)}>{translate(thai, "tripExport", "disableLink")}</Button>}<Button disabled={pending || loading || !loaded} onClick={() => save()}>{pending ? <LoaderCircle className="animate-spin" /> : <Link2 />}{link ? (translate(thai, "tripExport", "saveLinkSettings")) : (translate(thai, "tripExport", "createShareLink"))}</Button></div>}
+        {canShare && <div className="app-dialog-footer export-dialog-footer">{link && !confirmRevoke && <Button variant="ghost" className="text-destructive" disabled={pending || loading || loadFailed} onClick={() => setConfirmRevoke(true)}>{translate(thai, "tripExport", "disableLink")}</Button>}<Button disabled={pending || loading || !loaded} onClick={() => save()}>{pending ? <LoaderCircle className="animate-spin" /> : <Link2 />}{link ? (translate(thai, "tripExport", "saveLinkSettings")) : (translate(thai, "tripExport", "createShareLink"))}</Button></div>}
       </AppDialog>
     </Dialog>
   </>;

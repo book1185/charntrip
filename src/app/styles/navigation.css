@@ -91,6 +91,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
+  .app-header:is([data-page="home"], [data-page="auth"]) .app-header-inner:has(.workspace-navigation) { max-width: var(--content-workspace); }
   .app-header-inner:has(.workspace-navigation) > .brand { justify-self: start; }
 }
 .navigation-link {

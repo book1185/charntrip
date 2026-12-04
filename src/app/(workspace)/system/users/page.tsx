@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getLocale } from "@/lib/locale";
 import { Eye, Map, ShieldCheck, UsersRound } from "lucide-react";
+import { ToastOnMount } from "@/components/ui/toast";
 
 export const instant = false;
 
@@ -39,8 +40,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <h1>{translate(thai, "workspaceUsers", "users")}</h1>
           <span>{translate(locale, "workspaceUsers", users.length === 1 ? "onePerson" : "manyPeople", { count: users.length })}</span>
         </div>
-        {params.saved && <p className="system-notice" role="status">{translate(thai, "workspaceUsers", "roleUpdated")}</p>}
-        {error && <p className="system-notice" role="alert">{error}</p>}
+        {(params.saved || error) && <ToastOnMount message={error ?? translate(thai, "workspaceUsers", "roleUpdated")} kind={error ? "error" : "success"} clearParams="saved,error" />}
         <div className="users-layout">
           <section className="people-section" aria-labelledby="workspace-members-title">
             <h2 className="sr-only" id="workspace-members-title">{translate(thai, "workspaceUsers", "workspaceMembers")}</h2>

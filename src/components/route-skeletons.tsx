@@ -49,6 +49,10 @@ export function HomeSkeleton() {
     <main className="loading-home">
       <div className="loading-home-copy"><Skeleton className="loading-title" /><Skeleton className="loading-paragraph" /><Skeleton className="loading-paragraph loading-paragraph-short" /><Skeleton className="loading-action" /></div>
       <div className="loading-home-art"><Skeleton className="loading-home-preview" /><Skeleton className="loading-home-route" /></div>
+      <div className="loading-home-features">
+        <Skeleton className="loading-home-features-title" />
+        <div className="loading-home-feature-list">{[0, 1, 2, 3].map((item) => <div className="loading-home-feature" key={item}><Skeleton className="loading-home-feature-icon" /><Skeleton className="loading-home-feature-label" /></div>)}</div>
+      </div>
     </main>
   </div>;
 }
@@ -59,6 +63,19 @@ export function AuthSkeleton() {
     <HeaderSkeleton page="auth" />
     <main className="loading-auth-layout">
       <div className="loading-auth-panel"><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-paragraph" /><Skeleton className="loading-action" /><Skeleton className="loading-auth-link" /></div>
+      <div className="loading-auth-route-sample">
+        <Skeleton className="loading-auth-sample-title" />
+        <div className="loading-auth-planner">
+          <div className="loading-auth-planner-header"><Skeleton className="loading-auth-planner-title" /><Skeleton className="loading-auth-planner-meta" /></div>
+          <div className="loading-auth-planner-tabs">{[0, 1, 2, 3].map((tab) => <Skeleton className="loading-auth-planner-tab" key={tab} />)}</div>
+          <Skeleton className="loading-auth-planner-day" />
+          <div className="loading-auth-planner-timeline">{[0, 1, 2].map((row) => <div className="loading-auth-planner-entry" key={row}><Skeleton className="loading-auth-planner-icon" /><Skeleton className="loading-auth-planner-time" /><Skeleton className="loading-auth-planner-stop" /><Skeleton className="loading-auth-planner-category" /></div>)}</div>
+        </div>
+      </div>
+      <div className="loading-auth-features">
+        <Skeleton className="loading-home-features-title" />
+        <div className="loading-home-feature-list">{[0, 1, 2, 3].map((item) => <div className="loading-home-feature" key={item}><Skeleton className="loading-home-feature-icon" /><Skeleton className="loading-home-feature-label" /></div>)}</div>
+      </div>
       <div className="loading-auth-art"><Skeleton className="loading-auth-place" /></div>
     </main>
     <footer className="loading-auth-footer"><Skeleton className="loading-auth-note" /></footer>

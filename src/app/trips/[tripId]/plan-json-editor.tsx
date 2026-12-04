@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { applyTripJson } from "./actions";
 import { exportTripPlan } from "./plan-json";
 import { localizeUserMessage } from "@/lib/localize-message";
+import { useToast } from "@/components/ui/toast";
 import type { TripRecord } from "./types";
 
 function starterPlan(locale: string) {
@@ -53,6 +54,7 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
   const [pending, setPending] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [message, setMessage] = useState("");
+  const toast = useToast();
   const thai = locale === "th";
 
   async function apply(event: FormEvent<HTMLFormElement>) {
@@ -74,14 +76,15 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
     try {
       const result = await applyTripJson(trip?.id ?? null, source);
       if (!result.ok) {
-        setMessage(localizeUserMessage(result.error, locale, translate(thai, "planJsonEditor", "checkThePlanAndTryAgain")) ?? (translate(thai, "planJsonEditor", "checkThePlanAndTryAgain")));
+        toast({ kind: "error", message: localizeUserMessage(result.error, locale, translate(thai, "planJsonEditor", "checkThePlanAndTryAgain")) ?? translate(thai, "planJsonEditor", "checkThePlanAndTryAgain") });
         return;
       }
+      toast({ kind: "success", message: translate(locale, "planJsonEditor", trip ? "planUpdated" : "tripImported") });
       onClose();
       if (!trip && result.tripId) router.push(`/trips/${result.tripId}`);
       else router.refresh();
     } catch {
-      setMessage(translate(thai, "planJsonEditor", "theRequestFailedCloseAndReopenTheEditorToCheckTheSavedPlanBeforeRetrying"));
+      toast({ kind: "error", message: translate(thai, "planJsonEditor", "couldNotSavePlanTryAgain") });
     } finally {
       setPending(false);
     }

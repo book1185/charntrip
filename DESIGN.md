@@ -67,6 +67,7 @@ Use the local shadcn/Radix components in [src/components/ui](src/components/ui).
 - Put long form content in `app-dialog-body` and primary and secondary actions in `app-dialog-footer`. A submit button outside the body should point to its form with the `form` attribute. Keep the footer visible while the middle scrolls.
 - Focus the dialog header on entry so the phone keyboard waits for a tap. Keep Save reachable as the viewport shrinks. Use an explicit confirmation for delete or cancel actions. Include the affected record and the effect in the confirmation.
 - Show the currently selected option in a select. Keep errors and pending states readable and make it clear when a save has completed.
+- Use the shared toast for transient action success and failure feedback. Keep field validation beside its control and persistent record states in place.
 - Keep page and permission checks in the existing server routes and server actions. UI visibility helps people navigate, and server checks enforce access.
 
 ## Planner interaction patterns

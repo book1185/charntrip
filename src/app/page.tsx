@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/components/app-header";
 import { TravelPreview } from "@/components/travel-preview";
+import { TripDetailsSummary } from "@/components/trip-details-summary";
 import { getCurrentAccount } from "@/lib/accounts";
 import { getLocale, getMessages } from "@/lib/locale";
 
@@ -24,6 +25,7 @@ export default async function Home() {
           </Button>
         </div>
         <TravelPreview locale={locale} showRoute />
+        <TripDetailsSummary messages={t} className="home-feature-summary" />
       </main>
     </div>
   );
