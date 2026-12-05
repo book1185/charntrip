@@ -400,6 +400,10 @@ html[lang="th"] .trip-hero h1 { line-height: 1.2; letter-spacing: -.03em; }
     grid-template-rows: var(--timeline-marker-size) auto auto;
     grid-template-areas: "marker time actions" "marker title title" "marker details details";
   }
+  .timeline-entry[data-has-time="false"] {
+    grid-template-rows: auto auto;
+    grid-template-areas: "marker title actions" "marker details details";
+  }
   .timeline-time { align-self: center; padding-block-start: 0; font-size: 13px; text-align: start; }
   .timeline-title { padding-block-start: 0; }
   .timeline-marker { border-radius: var(--radius-sm); }

@@ -23,7 +23,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   trip: TripRecord;
   canEdit: boolean;
   locale: string;
-  onEditCost: (button: HTMLButtonElement, cost: MoneyEntryRecord) => void;
+  onEditCost?: (button: HTMLButtonElement, cost: MoneyEntryRecord) => void;
 }) {
   const thai = locale === "th";
   const copy = (english: string, th: string) => thai ? th : english;
@@ -110,7 +110,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
             <div className="stay-room-guests"><TravelerAvatarStack travelers={guests} size="small" /><span>{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span></div>
           </div>
           <div className="stay-room-price">
-            {cost && (canEdit ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${entry.title}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
+            {cost && (canEdit && onEditCost ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${entry.title}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
               : <strong>{formatMoney(toCents(cost.amount), cost.currency, locale)}</strong>)}
             {!cost && <span>{copy("No price yet", "ยังไม่มีราคา")}</span>}
             {cost?.shares.map((share) => <span key={share.travelerId}>{share.travelerName} · {formatMoney(toCents(share.amount), cost.currency, locale)}</span>)}
@@ -132,7 +132,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
               </label>)}
               {!trip.travelers.length && <small>{copy("Add people in Travelers first.", "เพิ่มรายชื่อในเมนูผู้ร่วมทริปก่อน")}</small>}
             </fieldset>
-            {existingCost ? <p className="field-hint">{copy("Edit the price or shares from this room’s cost. Guest changes leave saved shares as entered.", "แตะค่าห้องเพื่อแก้ราคาและส่วนแบ่ง การเปลี่ยนผู้เข้าพักจะไม่แก้ส่วนแบ่งที่บันทึกไว้")}</p> : <>
+            {existingCost ? <p className="field-hint">{copy("Edit the price or shares in Budget. Guest changes leave saved shares as entered.", "แก้ราคาและส่วนแบ่งได้ในงบประมาณ การเปลี่ยนผู้เข้าพักจะไม่แก้ส่วนแบ่งที่บันทึกไว้")}</p> : <>
               <label className="planner-field">
                 {priceBasis === "nightly" ? copy("Price per night", "ราคาต่อคืน") : copy("Room total", "ค่าห้องรวม")} · {currency}
                 <Input name="price" inputMode="decimal" placeholder={copy("Optional", "ไม่บังคับ")} value={priceDraft}

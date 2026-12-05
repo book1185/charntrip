@@ -586,11 +586,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     return item.attendanceMode === "FOLLOW_DAY" ? day.travelerIds : item.travelerIds;
   }
 
-  function timeForEntry(entry: TimelineEntry, day: DayRecord) {
+  function timeForEntry(entry: TimelineEntry, day: DayRecord): string | null {
     if (entry.kind === "item") {
-      if (usesDetailedTiming(entry.item)) return entry.item.startTime ?? (translate(thai, "plannerClient", "timeTbd"));
+      if (usesDetailedTiming(entry.item)) return entry.item.startTime ?? entry.item.endTime ?? null;
       if (entry.item.startTime && entry.item.endTime) return `${entry.item.startTime} – ${entry.item.endTime}`;
-      return entry.item.startTime ?? entry.item.endTime ?? (translate(thai, "plannerClient", "anyTime"));
+      return entry.item.startTime ?? entry.item.endTime ?? null;
     }
     const booking = entry.booking;
     if (day.date === booking.startDate && day.date === booking.endDate) {
@@ -802,8 +802,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 ? draggedIndex < entryIndex ? "after" : "before" : undefined;
               const location = item?.location ?? booking?.location;
               const googleMapsUrl = item?.googleMapsUrl ?? booking?.googleMapsUrl;
-              return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
-                <div className="timeline-time">{time}</div>
+              return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-has-time={time !== null} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
+                {time && <div className="timeline-time">{time}</div>}
                 <span className="timeline-marker" data-category={category} aria-hidden="true">
                   {booking ? <BookingIconGlyph icon={booking.icon} size={16} /> : item?.icon ? <BookingIconGlyph icon={item.icon} size={16} /> : <Icon size={16} />}
                 </span>
