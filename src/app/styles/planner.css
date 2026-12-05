@@ -630,6 +630,7 @@ button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline
   }
   .trip-hero .trip-plan-actions,
   .trip-hero .trip-overview > .attached-files { grid-area: auto; justify-self: start; }
+  .trip-hero .trip-plan-actions { margin-block-start: var(--space-3); }
   .trip-plan-actions > [data-size="default"] { padding-inline: 10px; font-size: 13px; }
   .planner-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 8px; }
   .planner-tab { flex-direction: column; gap: 3px; min-height: 49px; padding-inline: 2px; font-size: 12px; }

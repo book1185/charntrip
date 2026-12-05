@@ -25,7 +25,7 @@ import { AttachedFiles, TimelineResources } from "@/components/file-attachments-
 import { EmptyState } from "@/components/ui/empty-state";
 import { addCalendarDays, dayOffset, formatTripRange } from "@/lib/trip-dates";
 import { stopDurationMinutes } from "@/lib/stop-timing";
-import { deleteDay, deleteMoneyEntry, deleteItem, moveBooking, moveItemToDay, reorderDayEntry, saveAttendance, setBookingStatus, sortDayByTime } from "./actions";
+import { deleteDay, deleteMoneyEntry, deleteItem, deleteTrip, moveBooking, moveItemToDay, reorderDayEntry, saveAttendance, setBookingStatus, sortDayByTime } from "./actions";
 import { TripExport } from "@/components/trip-export";
 import { PlanJsonEditor } from "./plan-json-editor";
 import { AiPlanner, AiPlannerButton } from "./ai-planner";
@@ -193,17 +193,18 @@ function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay,
 
 type PlannerMenuAction = { label: string; icon: typeof Ticket; action: (trigger: HTMLButtonElement) => void };
 
-function ItineraryOptions({ label, className, items, children, dangerItem }: {
+function ItineraryOptions({ label, className, items, children, dangerItem, showLabel = false }: {
   label: string;
   className?: string;
   items: PlannerMenuAction[];
   children?: ReactNode;
   dangerItem?: PlannerMenuAction;
+  showLabel?: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const pendingAction = useRef<PlannerMenuAction["action"] | null>(null);
   return <DropdownMenu>
-    <OverflowMenuTrigger ref={trigger} label={label} className={className} />
+    <OverflowMenuTrigger ref={trigger} label={label} className={className} showLabel={showLabel} />
     <DropdownMenuContent align="end" aria-label={label} onCloseAutoFocus={(event) => {
       const action = pendingAction.current;
       const button = trigger.current;
@@ -641,17 +642,30 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
             <ChevronDown aria-hidden="true" />
           </Button>
         </div>
+        <div className="trip-plan-actions" role="group" aria-label={translate(thai, "plannerClient", "tripActions")}>
+          <TripExport tripId={trip.id} canShare={canEdit} thai={thai} />
+          {canEdit && (
+            <ItineraryOptions showLabel label={translate(thai, "plannerClient", "tripOptions")} items={[
+              { label: translate(thai, "plannerClient", "editTripDetails"), icon: Pencil, action: () => setEditor({ kind: "trip" }) },
+              { label: translate(thai, "aiPlanner", "planWithAi"), icon: MessageSquareText, action: () => setAiOpen(true) },
+              { label: translate(thai, "plannerClient", "editJson"), icon: FileJson, action: () => setJsonOpen(true) },
+            ]} dangerItem={{ label: translate(thai, "plannerClient", "deleteTrip"), icon: Trash2, action: () => setConfirmation({
+              title: translate(thai, "plannerClient", "deleteTripConfirm", { title: trip.title }),
+              description: translate(thai, "plannerClient", "deleteTripDescription"),
+              actionLabel: translate(thai, "plannerClient", "deleteTrip"),
+              run: async () => {
+                const result = await deleteTrip(trip.id);
+                if (!result.ok) {
+                  const fallback = translate(locale, "plannerClient", "couldNotSaveThisChange");
+                  return { ok: false, errorMessage: localizeUserMessage(result.error ?? fallback, locale, fallback) ?? fallback };
+                }
+                router.replace("/trips");
+                return { ok: true };
+              },
+            }) }} />
+          )}
+        </div>
         <div className="trip-overview" id="trip-overview">
-          <div className="trip-plan-actions" role="group" aria-label={translate(thai, "plannerClient", "tripActions")}>
-            <TripExport tripId={trip.id} canShare={canEdit} thai={thai} />
-            {canEdit && (
-              <ItineraryOptions label={translate(thai, "plannerClient", "tripOptions")} items={[
-                { label: translate(thai, "plannerClient", "editTripDetails"), icon: Pencil, action: () => setEditor({ kind: "trip" }) },
-                { label: translate(thai, "aiPlanner", "planWithAi"), icon: MessageSquareText, action: () => setAiOpen(true) },
-                { label: translate(thai, "plannerClient", "editJson"), icon: FileJson, action: () => setJsonOpen(true) },
-              ]} />
-            )}
-          </div>
           <AttachedFiles attachments={trip.attachments} />
           {trip.coverImageUrl && <div className="trip-hero-media"><ImageFallback src={trip.coverImageUrl} alt={trip.title} className="trip-hero-image" /></div>}
         </div>

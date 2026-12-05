@@ -1119,6 +1119,45 @@ export async function updateTrip(...args: ActionArgs<typeof updateTripInTrip>) {
   return updateTripInTrip(undefined, ...args);
 }
 
+export async function deleteTrip(tripId: string): Promise<ActionResult> {
+  const access = await writableTrip(tripId);
+  if ("error" in access) return { ok: false, error: access.error };
+
+  const db = getPrismaClient();
+  const removed = await db.$transaction(async (tx) => {
+    const trip = await tx.trip.findFirst({
+      where: { id: tripId, ownerId: access.user.id },
+      select: {
+        coverImageUrl: true,
+        attachments: { select: { fileName: true } },
+        items: { select: { imageUrl: true } },
+        bookings: { select: { imageUrl: true } },
+      },
+    });
+    if (!trip) return null;
+
+    await tx.trip.delete({ where: { id: tripId } });
+    const imagePrefix = `/api/trips/${encodeURIComponent(tripId)}/images/`;
+    const imageNames = [trip.coverImageUrl, ...trip.items.map(({ imageUrl }) => imageUrl), ...trip.bookings.map(({ imageUrl }) => imageUrl)]
+      .flatMap((imageUrl) => imageUrl?.startsWith(imagePrefix) ? [imageUrl.slice(imagePrefix.length)] : [])
+      .filter((imageName) => /^[0-9a-f-]{36}\.(?:avif|gif|jpg|png|webp)$/.test(imageName));
+    return {
+      fileNames: trip.attachments.map(({ fileName }) => fileName),
+      imageNames,
+    };
+  });
+
+  if (!removed) return { ok: false, error: "This trip is not available to your account." };
+
+  await Promise.allSettled([
+    ...removed.fileNames.map((fileName) => deleteTripFileObject(tripId, fileName)),
+    ...removed.imageNames.map((imageName) => deleteTripImageObject(tripId, imageName)),
+  ]);
+  revalidatePath("/trips");
+  revalidatePath(`/trips/${tripId}`);
+  return { ok: true };
+}
+
 export async function addTripDates(...args: ActionArgs<typeof addTripDatesInTrip>) {
   return addTripDatesInTrip(undefined, ...args);
 }

@@ -8,15 +8,17 @@ import { cn } from "@/lib/utils";
 
 const DropdownMenu = Menu.Root;
 
-function OverflowMenuTrigger({ label, className, ref }: {
+function OverflowMenuTrigger({ label, className, showLabel = false, ref }: {
   label: string;
   className?: string;
+  showLabel?: boolean;
   ref?: ComponentProps<"button">["ref"];
 }) {
   return (
     <Menu.Trigger asChild>
-      <Button ref={ref} type="button" variant="ghost" size="icon" className={className} aria-label={label}>
+      <Button ref={ref} type="button" variant={showLabel ? "outline" : "ghost"} size={showLabel ? "default" : "icon"} className={className} aria-label={label}>
         <Ellipsis aria-hidden="true" />
+        {showLabel && label}
       </Button>
     </Menu.Trigger>
   );
