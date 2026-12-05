@@ -118,6 +118,7 @@
 .travel-illustration--bookings .travel-illustration-pin,
 .travel-illustration--budget .travel-illustration-pin { display: none; }
 .section-heading-divider { padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.bookings-content .section-heading-divider { margin-block-end: calc(var(--space-5) + var(--space-3)); }
 @media (max-width: 760px) {
   .section-heading-divider { flex-wrap: wrap; }
   .section-heading-divider > [data-slot="button"] { margin-inline-start: auto; }

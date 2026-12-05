@@ -20,5 +20,5 @@ export default async function ExportTrip({ params, searchParams }: { params: Pro
   const includeAttachments = options.attachments !== "0";
   // Use public asset links only when the owner enabled the matching visibility.
   const useLink = link && (!includeAttachments || link.includeAttachments) && (!includeCosts || link.includeCosts);
-  return <MotionBoundary><TripDocument trip={readerTrip(loaded.plannerTrip, { includeCosts, includeAttachments, token: useLink ? link.token : undefined })} locale={await getLocale()} /></MotionBoundary>;
+  return <MotionBoundary><TripDocument trip={readerTrip(loaded.plannerTrip, { includeCosts, includeAttachments, includeRoomAssignments: true, token: useLink ? link.token : undefined })} locale={await getLocale()} /></MotionBoundary>;
 }

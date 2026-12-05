@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { translate } from "@/lib/messages"
 
+const DialogBoundaryContext = React.createContext<HTMLDivElement | undefined>(undefined)
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -167,6 +169,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogBoundaryContext,
   DialogClose,
   DialogContent,
   DialogDescription,

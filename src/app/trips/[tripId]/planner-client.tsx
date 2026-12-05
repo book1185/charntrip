@@ -17,7 +17,7 @@ import { AppDialog } from "@/components/ui/app-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, OverflowMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, OverflowMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
@@ -33,7 +33,7 @@ import { AiPlanner, AiPlannerButton } from "./ai-planner";
 import { PlannerBudget } from "./planner-budget";
 import { StayRooms } from "./stay-rooms";
 import { SplitPlanOverview } from "./split-plan-overview";
-import { costWithoutSharesLabel, formatMoney, statusName, toCents } from "./planner-money";
+import { bookingCostTarget, costDisplayStatus, costWithoutSharesLabel, formatAmount, formatMoney, statusName, stayRoomCostTitle, toCents } from "./planner-money";
 import { PlannerEditor } from "./planner-editor";
 import { TripDatesDialog } from "./trip-dates-dialog";
 import { MotionBoundary } from "@/components/motion-boundary";
@@ -59,6 +59,45 @@ const tabs = [
 ] as const;
 
 type PlannerTab = (typeof tabs)[number]["id"];
+
+type AddItemChoice = { kind: "item" } | { kind: "booking"; bookingKind: "STAY" | "RENTAL" | "PASS" };
+
+function AddPlannerItem({
+  locale,
+  label,
+  includePlace = true,
+  className,
+  onChoose,
+}: {
+  locale: string;
+  label: string;
+  includePlace?: boolean;
+  className?: string;
+  onChoose: (trigger: HTMLButtonElement, choice: AddItemChoice) => void;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const thai = locale === "th";
+  const choose = (choice: AddItemChoice) => {
+    if (triggerRef.current) onChoose(triggerRef.current, choice);
+  };
+
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button ref={triggerRef} type="button" className={className} aria-haspopup="menu">
+        <Plus aria-hidden="true" />{label}
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="start" className="add-item-menu">
+      {includePlace && <>
+        <DropdownMenuItem onSelect={() => choose({ kind: "item" })}><MapPin aria-hidden="true" />{translate(thai, "plannerClient", "placeOrActivity")}</DropdownMenuItem>
+        <DropdownMenuSeparator />
+      </>}
+      <DropdownMenuItem onSelect={() => choose({ kind: "booking", bookingKind: "STAY" })}><BedDouble aria-hidden="true" />{translate(thai, "plannerClient", "stayBooking")}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => choose({ kind: "booking", bookingKind: "RENTAL" })}><CarFront aria-hidden="true" />{translate(thai, "plannerClient", "rentalBooking")}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => choose({ kind: "booking", bookingKind: "PASS" })}><Ticket aria-hidden="true" />{translate(thai, "plannerClient", "ticketOrPass")}</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
 
 const categoryIcons: Record<string, typeof Ticket> = {
   ACTIVITY: Ticket, ATTRACTION: MapPin, FOOD: Utensils, TRANSPORT: Route, NOTE: CalendarDays, OTHER: MapPin,
@@ -358,48 +397,54 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
 
   useEffect(() => {
     if (!sourceTarget) return;
+    const targetTab = sourceTarget.startsWith("planner-booking-") ? "bookings" : "itinerary";
+    if (activeTab !== targetTab) return;
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(sourceTarget);
       if (!target) return;
+      setSourceTarget(null);
       const disclosure = target.closest("details");
       if (disclosure) disclosure.open = true;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [sourceTarget]);
+  }, [activeTab, selectedDayId, sourceTarget]);
 
-  function renderTimelineCosts(costs: MoneyEntryRecord[], parentTitle?: string) {
-    return costs.length > 0 && <div className="timeline-costs">{costs.map((cost) => {
-      const amount = formatMoney(toCents(cost.amount), cost.currency, locale);
-      const status = cost.scope === "REFERENCE" ? "reference" : cost.stage === "ESTIMATE" ? "estimate" : null;
-      const content = <>
-        <span className="timeline-cost-label">
-          <Wallet size={15} aria-hidden="true" />
-          {cost.title !== parentTitle ? cost.title : (translate(thai, "plannerClient", "cost"))}
+  function renderTimelineCosts(costs: MoneyEntryRecord[], parentTitle?: string, rooms?: BookingRecord["rooms"]) {
+    if (!costs.length) return null;
+    return <ul className="timeline-costs" role="list">{costs.map((cost) => {
+      const room = rooms?.find(({ costId }) => costId === cost.id);
+      const roomTitle = room && parentTitle && cost.title === stayRoomCostTitle(parentTitle, room.title) ? room.title : null;
+      const title = roomTitle ?? (cost.title === parentTitle ? translate(thai, "plannerClient", "cost") : cost.title);
+      const status = costDisplayStatus(cost);
+      const showStatus = room || status === "REFERENCE" || status === "ESTIMATE";
+      const detailId = `timeline-cost-amount-${cost.id}`;
+      return <li className="timeline-cost-row" key={cost.id}>
+        <span className="timeline-cost-icon" aria-hidden="true">{room ? <BedDouble size={16} /> : <Wallet size={16} />}</span>
+        {canEdit ? <button type="button" className="timeline-cost-label" dir="auto"
+          aria-label={`${translate(thai, "plannerClient", "editCost")}: ${roomTitle ?? cost.title}`}
+          aria-describedby={detailId}
+          onClick={(event) => openEditor(event.currentTarget, { kind: "money", entry: cost })}>{title}</button>
+          : <span className="timeline-cost-label" dir="auto">{title}</span>}
+        <span className="timeline-cost-detail" id={detailId}>
+          <strong className="timeline-cost-amount">
+            <span>{cost.currency}</span>{"\u00a0"}{formatAmount(toCents(cost.amount), locale)}
+          </strong>
+          {showStatus && <small className={`cost-state cost-state--${status.toLowerCase()}`}>{statusName(status, locale)}</small>}
         </span>
-        <span className="timeline-cost-detail" id={`timeline-cost-amount-${cost.id}`}>
-          <strong>{amount}</strong>
-          {status && <small className={`cost-state cost-state--${status}`}>{status === "reference"
-            ? (translate(thai, "plannerClient", "reference"))
-            : (translate(thai, "plannerClient", "estimate"))}</small>}
-        </span>
-      </>;
-      return canEdit ? <button key={cost.id} type="button" className="timeline-cost-row"
-        aria-label={`${translate(thai, "plannerClient", "editCost")}: ${cost.title}`}
-        aria-describedby={`timeline-cost-amount-${cost.id}`}
-        onClick={(event) => openEditor(event.currentTarget, { kind: "money", entry: cost })}>{content}</button>
-        : <div className="timeline-cost-row" key={cost.id}>{content}</div>;
-    })}</div>;
+      </li>;
+    })}</ul>;
   }
 
   function viewCostSource(entry: MoneyEntryRecord) {
     setTravelerFilter("all");
     rememberTabScroll();
     pendingTabOffset.current = null;
-    if (entry.bookingId && trip.bookings.some(({ id }) => id === entry.bookingId)) {
+    const booking = trip.bookings.find(({ id }) => id === entry.bookingId);
+    if (booking) {
       transitionToTab("bookings");
-      setSourceTarget(`planner-booking-${entry.bookingId}`);
+      setSourceTarget(booking.status === "ACTIVE" ? bookingCostTarget(entry.id) : `planner-booking-${booking.id}`);
       return;
     }
     const stopDay = entry.itemId ? trip.days.find(({ items }) => items.some(({ id }) => id === entry.itemId)) : null;
@@ -619,11 +664,14 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     return ids.map((id) => trip.travelers.find((traveler) => traveler.id === id)).filter(Boolean) as TripRecord["travelers"];
   }
 
-  const addStop = canEdit && selectedDay && (
-    <Button type="button" className="add-stop-top" onClick={(event) => openEditor(event.currentTarget, { kind: "item", dayId: selectedDay.id })}>
-      <Plus aria-hidden="true" />{translate(thai, "plannerClient", "addStop")}
-    </Button>
-  );
+  const addStop = canEdit && selectedDay && <AddPlannerItem
+    locale={locale}
+    label={translate(thai, "plannerClient", "addItem")}
+    className="add-stop-top"
+    onChoose={(trigger, choice) => openEditor(trigger, choice.kind === "item"
+      ? { kind: "item", dayId: selectedDay.id }
+      : { kind: "booking", bookingKind: choice.bookingKind })}
+  />;
 
   return (
     <main className="planner-main" aria-busy={switchingTrip || undefined}>
@@ -797,7 +845,13 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 { label: translate(thai, "plannerClient", "moveBookingDates"), icon: CalendarDays, action: () => openMoveDialog(booking) },
               ] : [];
               const linkedCosts = booking
-                ? showsBookingDetails ? trip.moneyEntries.filter((cost) => cost.bookingId === booking.id) : []
+                ? trip.moneyEntries.filter((cost) => {
+                  if (cost.bookingId !== booking.id) return false;
+                  const roomStart = booking.rooms?.find(({ costId }) => costId === cost.id)?.startDate;
+                  const arrivalDay = roomStart && trip.days.find(({ date, bookings }) =>
+                    date === roomStart && bookings.some(({ id }) => id === booking.id));
+                  return arrivalDay ? arrivalDay.id === selectedDay.id : showsBookingDetails;
+                })
                 : item ? trip.moneyEntries.filter((cost) => cost.itemId === item.id) : [];
               const draggedIndex = dragPreview ? selectedDayEntries.findIndex(({ ref }) => ref === dragPreview.ref) : -1;
               const dropSide = dragPreview?.target?.kind === "entry" && dragPreview.target.id === entry.ref && draggedIndex !== entryIndex
@@ -847,7 +901,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                     {transport.kind === "PASS" ? <Ticket size={14} /> : <CarFront size={14} />}
                     {transport.title}{transport.status === "CANCELLED" ? (translate(thai, "plannerClient", "cancelled")) : selectedDay.date < transport.startDate || selectedDay.date > transport.endDate ? (translate(thai, "plannerClient", "outsideBookingDates")) : ""}
                   </p>}
-                  {renderTimelineCosts(linkedCosts, title)}
+                  {renderTimelineCosts(linkedCosts, title, booking?.rooms)}
                   {booking?.status === "CANCELLED" && <p className="booking-cancelled-note">{translate(thai, "plannerClient", "cancelledBooking")}</p>}
                   {outside.length > 0 && <p className="attendance-warning" role="status">
                     {translate(thai, "plannerClient", "outsideTheDaySGroup")}: {outside.map((person) => person.name).join(", ")}
@@ -930,7 +984,14 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       </TabsContent>
 
       <TabsContent value="bookings" forceMount className="planner-content bookings-content">
-        <div className="section-heading-row section-heading-divider"><h2>{translate(thai, "plannerClient", "bookings")}</h2>{canEdit && <Button onClick={(event) => openEditor(event.currentTarget, { kind: "booking", bookingKind: "STAY" })}><Plus aria-hidden="true" />{translate(thai, "plannerClient", "addBooking")}</Button>}</div>
+        <div className="section-heading-row section-heading-divider"><h2>{translate(thai, "plannerClient", "bookings")}</h2>{canEdit && <AddPlannerItem
+          locale={locale}
+          label={translate(thai, "plannerClient", "addBooking")}
+          includePlace={false}
+          onChoose={(trigger, choice) => {
+            if (choice.kind === "booking") openEditor(trigger, { kind: "booking", bookingKind: choice.bookingKind });
+          }}
+        />}</div>
         {activeBookings.length ? <div className="booking-groups">
           {(["STAY", "RENTAL", "PASS"] as const).map((kind) => {
             const group = activeBookings.filter((booking) => booking.kind === kind);
@@ -942,7 +1003,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 const roomGuestIds = new Set([...booking.travelerIds, ...(booking.rooms ?? []).flatMap((room) => room.travelerIds)]);
                 const names = trip.travelers.filter(({ id }) => roomGuestIds.has(id));
                 const roomCostIds = new Set((booking.rooms ?? []).map(({ costId }) => costId));
-                const costs = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
+                const savedCosts = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
+                const costs = kind === "STAY" ? savedCosts.filter(({ category }) => category !== "LODGING") : savedCosts;
                 const rentalPlaces = kind === "RENTAL" ? rentalEndpoints(booking) : null;
                 const rentalStops = rentalPlaces ? [rentalPlaces.pickup, rentalPlaces.dropoff] : [];
                 const rentalDays = rentalPlaces ? booking.billableDays ?? estimatedRentalDays(booking.startDate, booking.endDate, booking.startTime, booking.endTime) : null;
@@ -989,7 +1051,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                             action: (button) => openEditor(button, { kind: "booking", booking }),
                           },
                           { label: translate(thai, "plannerClient", "moveDates"), icon: CalendarDays, action: () => openMoveDialog(booking) },
-                          ...(costs.length > 0 ? [{ label: translate(thai, "plannerClient", "addAnotherCost"), icon: Wallet, action: () => setEditor({ kind: "money", bookingId: booking.id }) }] : []),
+                          ...(kind === "STAY" || costs.length > 0 ? [{
+                            label: translate(thai, "plannerClient", kind === "STAY" ? "addBookingCost" : "addAnotherCost"),
+                            icon: Wallet,
+                            action: (button: HTMLButtonElement) => openEditor(button, { kind: "money", bookingId: booking.id }),
+                          }] : []),
                         ]}
                         dangerItem={{
                           label: translate(thai, "plannerClient", "cancelBooking"), icon: X,
@@ -1021,23 +1087,23 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                       </div>}
                     </dl>
                   </div>
-                  {kind === "STAY" && <StayRooms booking={booking} trip={trip} canEdit={canEdit} locale={locale}
+                  {kind === "STAY" && <StayRooms booking={booking} trip={trip} availableCosts={savedCosts} canEdit={canEdit} locale={locale}
                     onEditCost={(button, entry) => openEditor(button, { kind: "money", entry })} />}
-                  {canEdit && costs.length === 0 && <div className="booking-row-cost-action">
+                  {canEdit && kind !== "STAY" && costs.length === 0 && <div className="booking-row-cost-action">
                     <Button type="button" variant="outline" onClick={(event) => openEditor(event.currentTarget, { kind: "money", bookingId: booking.id })}>
                       <Plus aria-hidden="true" />{translate(thai, "plannerClient", "addCost")}
                     </Button>
                   </div>}
                   {costs.length > 0 && <div className="booking-cost-summary">
                     {costs.map((cost) => {
-                      const status = cost.scope === "REFERENCE" ? "REFERENCE" : cost.stage === "ESTIMATE" ? "ESTIMATE" : cost.paymentStatus;
+                      const status = costDisplayStatus(cost);
                       const eligibleIds = cost.followsContext ? booking.travelerIds : cost.shares.map((share) => share.travelerId);
                       const eligibleNames = eligibleIds.map((id) => trip.travelers.find((traveler) => traveler.id === id)?.name).filter(Boolean);
                       const paidCents = cost.payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
                       const shareLabel = cost.scope === "REFERENCE" ? null
                         : eligibleNames.length ? eligibleNames.join(", ") : costWithoutSharesLabel(cost, locale);
                       const paidLabel = paidCents ? translate(locale, "plannerClient", "paidAmount", { amount: formatMoney(paidCents, cost.currency, locale) }) : null;
-                      return <button className="booking-cost-summary-row" key={cost.id} type="button" disabled={!canEdit} aria-label={`${translate(thai, "plannerClient", "editCost")}: ${cost.title}`} onClick={(event) => openEditor(event.currentTarget, { kind: "money", entry: cost })}>
+                      return <button id={bookingCostTarget(cost.id)} className="booking-cost-summary-row" key={cost.id} type="button" disabled={!canEdit} aria-label={`${translate(thai, "plannerClient", "editCost")}: ${cost.title}`} onClick={(event) => openEditor(event.currentTarget, { kind: "money", entry: cost })}>
                         <span><strong>{cost.title}</strong><small><span className={"cost-state cost-state--" + status.toLowerCase()}>{statusName(status, locale)}</span>{shareLabel && <span>{shareLabel}</span>}{paidLabel && <span>{paidLabel}</span>}</small><strong className="booking-cost-amount">{formatMoney(toCents(cost.amount), cost.currency, locale)}</strong></span>
                       </button>;
                     })}

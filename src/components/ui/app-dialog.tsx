@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useRef, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogBoundaryContext, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/messages";
 
@@ -19,8 +19,10 @@ type AppDialogProps = Omit<ComponentProps<typeof DialogContent>, "title"> & {
 export function AppDialog({ title, description, icon, placement = "center", closeLabel, locale, closeDisabled = false, className, children, ...props }: AppDialogProps) {
   const header = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const [dialogBoundary, setDialogBoundary] = useState<HTMLDivElement>();
 
   const syncViewport = useCallback((element: HTMLDivElement | null) => {
+    setDialogBoundary(element ?? undefined);
     const viewport = window.visualViewport;
     if (!element || !viewport) return;
     const update = () => {
@@ -40,6 +42,7 @@ export function AppDialog({ title, description, icon, placement = "center", clos
     return () => {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
+      setDialogBoundary(undefined);
     };
   }, []);
 
@@ -74,7 +77,7 @@ export function AppDialog({ title, description, icon, placement = "center", clos
           <Button variant="ghost" size="icon" aria-label={closeLabel ?? translate(locale ?? "en", "confirmDialog", "close")} disabled={closeDisabled}><X aria-hidden="true" /></Button>
         </DialogClose>
       </DialogHeader>
-      {children}
+      <DialogBoundaryContext.Provider value={dialogBoundary}>{children}</DialogBoundaryContext.Provider>
     </DialogContent>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, CalendarDays, Plus, Trash2, UsersRound } from "lucide-react";
+import { BedDouble, CalendarDays, Plus, Trash2 } from "lucide-react";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { TravelerAvatarStack } from "@/components/traveler-avatar-stack";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -15,15 +15,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/components/ui/toast";
 import { dayOffset } from "@/lib/trip-dates";
 import { removeStayRoom, saveStayRoom } from "./actions";
-import { formatMoney, statusName, toCents } from "./planner-money";
+import { bookingCostTarget, costDisplayStatus, formatMoney, statusName, toCents } from "./planner-money";
 import type { BookingRecord, BookingRoomRecord, MoneyEntryRecord, TripRecord } from "./types";
 
-export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
+export function StayRooms({ booking, trip, availableCosts, canEdit, locale, onEditCost }: {
   booking: BookingRecord;
   trip: TripRecord;
+  availableCosts: MoneyEntryRecord[];
   canEdit: boolean;
   locale: string;
-  onEditCost?: (button: HTMLButtonElement, cost: MoneyEntryRecord) => void;
+  onEditCost: (button: HTMLButtonElement, cost: MoneyEntryRecord) => void;
 }) {
   const thai = locale === "th";
   const copy = (english: string, th: string) => thai ? th : english;
@@ -47,9 +48,13 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   const [priceBasis, setPriceBasis] = useState("total");
   const [currency, setCurrency] = useState(trip.currency);
   const rooms = booking.rooms ?? [];
-  const linkedCostIds = new Set(rooms.map(({ costId }) => costId));
-  const availableCosts = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !linkedCostIds.has(entry.id));
   const roomCost = (room: BookingRoomRecord) => trip.moneyEntries.find(({ id }) => id === room.costId);
+  const roomRows = [
+    ...rooms.map((entry) => ({ key: entry.id, entry, cost: roomCost(entry), name: entry.title })),
+    ...availableCosts.filter(({ category }) => category === "LODGING").map((cost) => ({
+      key: cost.id, entry: null, cost, name: cost.title,
+    })),
+  ];
   const room = draft && draft !== "new" ? draft : null;
   const existingCost = room && roomCost(room);
   const usingSavedCost = Boolean(existingCost || selectedCostId);
@@ -60,12 +65,12 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   const priceCents = /^\d{1,9}(\.\d{1,2})?$/.test(priceDraft.trim()) ? toCents(priceDraft) : 0;
   const previewTotal = priceCents * (priceBasis === "nightly" ? Math.max(nights, 0) : 1);
 
-  function open(value: BookingRoomRecord | "new") {
+  function open(value: BookingRoomRecord | "new", cost?: MoneyEntryRecord) {
     setError("");
     setGuestError("");
     setCostError("");
-    setTitle(value === "new" ? "" : value.title);
-    setSelectedCostId("");
+    setTitle(value === "new" ? cost?.title.slice(0, 140) ?? "" : value.title);
+    setSelectedCostId(cost?.id ?? "");
     setGuestIds(value === "new" ? (trip.travelers.length === 1 ? [trip.travelers[0].id] : []) : value.travelerIds);
     setDates(value === "new" ? { start: "", end: "" } : { start: value.startDate ?? "", end: value.endDate ?? "" });
     setPriceDraft("");
@@ -118,32 +123,38 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
     }
   }
 
-  if (!rooms.length && !canEdit) return null;
+  if (!roomRows.length && !canEdit) return null;
   return <section className="stay-rooms" aria-label={copy("Rooms", "ห้องพัก")}>
     <div className="stay-rooms-heading">
       <h5><BedDouble size={17} aria-hidden="true" />{copy("Rooms", "ห้องพัก")}</h5>
       {canEdit && <Button type="button" variant="ghost" onClick={() => open("new")}><Plus />{copy("Add room", "เพิ่มห้องพัก")}</Button>}
     </div>
-    {rooms.length > 0 && <ul className="stay-room-list">
-      {rooms.map((entry) => {
-        const guests = trip.travelers.filter(({ id }) => entry.travelerIds.includes(id));
-        const cost = roomCost(entry);
-        const status = cost && (cost.scope === "REFERENCE" ? "REFERENCE" : cost.stage === "ESTIMATE" ? "ESTIMATE" : cost.paymentStatus);
-        const start = entry.startDate ?? booking.startDate;
-        const end = entry.endDate ?? booking.endDate;
+    {roomRows.length > 0 && <ul className="stay-room-list">
+      {roomRows.map(({ key, entry, cost, name }) => {
+        const guests = entry ? trip.travelers.filter(({ id }) => entry.travelerIds.includes(id)) : [];
+        const status = cost && costDisplayStatus(cost);
+        const start = entry?.startDate ?? booking.startDate;
+        const end = entry?.endDate ?? booking.endDate;
         const nights = dayOffset(new Date(start), new Date(end));
-        return <li className="stay-room-row" key={entry.id}>
+        return <li className="stay-room-row" id={cost && bookingCostTarget(cost.id)} tabIndex={cost ? -1 : undefined} key={key}>
           <div className="stay-room-copy">
-            <strong className="stay-room-name">{entry.title}</strong>
-            <span>{date(start)} – {date(end)} · {thai ? `${nights} คืน` : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>
-            <div className="stay-room-guests"><TravelerAvatarStack travelers={guests} size="small" /><span>{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span></div>
-            {canEdit && <Button variant="ghost" className="stay-room-edit" type="button" onClick={() => open(entry)}
-              aria-label={`${copy("Edit room and guests", "แก้ไขห้องและผู้เข้าพัก")}: ${entry.title}`}>
-              <UsersRound aria-hidden="true" />{guests.length ? copy("Edit room and guests", "แก้ไขห้องและผู้เข้าพัก") : copy("Assign guests", "เลือกผู้เข้าพัก")}
-            </Button>}
+            {canEdit && guests.length > 0 ? <button type="button" className="stay-room-name" onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              open(entry ?? "new", entry ? undefined : cost);
+            }} aria-label={`${copy("Edit room", "แก้ไขห้อง")}: ${name}`}>{name}</button>
+              : <strong className="stay-room-name">{name}</strong>}
+            {entry && <span>{date(start)} – {date(end)} · {thai ? `${nights} คืน` : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>}
+            {guests.length > 0 || !canEdit ? (
+              <div className="stay-room-guests"><TravelerAvatarStack travelers={guests} size="small" /><span>{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span></div>
+            ) : (
+              <Button type="button" variant="ghost" className="stay-room-assign" onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                open(entry ?? "new", entry ? undefined : cost);
+              }} aria-label={`${copy("Assign guests", "เลือกผู้เข้าพัก")}: ${name}`}>{copy("Assign guests", "เลือกผู้เข้าพัก")}</Button>
+            )}
           </div>
           <div className="stay-room-price">
-            {cost && (canEdit && onEditCost ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${entry.title}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
+            {cost && (canEdit ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${name}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
               : <strong>{formatMoney(toCents(cost.amount), cost.currency, locale)}</strong>)}
             {!cost && <span>{copy("No price yet", "ยังไม่มีราคา")}</span>}
             {status && <span className={`cost-state cost-state--${status.toLowerCase()}`}>{statusName(status, locale)}</span>}
@@ -157,7 +168,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
       })}
     </ul>}
     <Dialog open={draft !== null} onOpenChange={(open) => { if (!open && !busy) setDraft(null); }}>
-      {draft && <AppDialog locale={locale} placement="editor" title={room ? copy("Edit room", "แก้ไขห้องพัก") : copy("Add room", "เพิ่มห้องพัก")}
+      {draft && <AppDialog locale={locale} placement="editor" title={room ? copy("Edit room", "แก้ไขห้องพัก") : selectedCostId ? copy("Assign guests", "เลือกผู้เข้าพัก") : copy("Add room", "เพิ่มห้องพัก")}
         description={booking.title} icon={<BedDouble />} closeDisabled={busy}>
         <div className="app-dialog-body">
           <form id={formId} className="planner-form" onSubmit={submit}>
@@ -242,7 +253,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
     </Dialog>
     <ConfirmDialog locale={locale} confirmation={removing && {
       title: copy("Remove this room?", "นำห้องพักนี้ออกหรือไม่"),
-      description: copy("Any saved room cost stays in Budget.", "ค่าห้องที่บันทึกไว้จะยังอยู่ในงบประมาณ"),
+      description: copy("Guest assignments will be removed. Any saved room cost stays in Budget.", "ระบบจะลบการระบุผู้เข้าพัก ค่าห้องที่บันทึกไว้จะยังอยู่ในงบประมาณ"),
       actionLabel: copy("Remove room", "นำห้องออก"),
       run: async () => {
         const result = await removeStayRoom(trip.id, booking.id, removing.id);

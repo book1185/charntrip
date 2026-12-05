@@ -26,6 +26,7 @@ import { defaultBookingIcon, isBookingIcon } from "@/lib/booking-icons";
 import { normalizeGoogleMapsUrl } from "@/lib/google-maps";
 import { dateKey, dateRangeKeys as getDateKeys, dayOffset, itineraryDateKeys, MAX_TRIP_DAYS as MAX_DAYS, parseDateKey as dateFromKey, shiftDate } from "@/lib/trip-dates";
 import { validateStopTiming, validTimeZone } from "@/lib/stop-timing";
+import { stayRoomCostTitle } from "./planner-money";
 import type { ActionResult } from "./types";
 
 type LinkInput = { label: string; url: string };
@@ -927,7 +928,7 @@ export async function saveStayRoom(tripId: string, bookingId: string, input: {
       if (amount > 99_999_999_999) return { ok: false, fieldErrors: { price: "price" } };
       const shares = splitCents(amount, travelerIds.length);
       const cost = await tx.moneyEntry.create({ data: {
-        tripId, bookingId, title: cleanText(`${stay.title} · ${title}`, 140),
+        tripId, bookingId, title: stayRoomCostTitle(stay.title, title),
         category: MoneyCategory.LODGING, amount: amount / 100, currency,
         shares: { create: travelerIds.map((travelerId, index) => ({ travelerId, amount: shares[index] / 100 })) },
       } });
@@ -1076,10 +1077,10 @@ async function saveMoneyEntryInTrip(tx: Prisma.TransactionClient | undefined, tr
   const status = statusFromPayments(total.cents, fallbackStatus, parsedPayments.payments);
   const payerId = payerFromPayments(payerCandidate && validPeopleSet.has(payerCandidate) ? payerCandidate : null, parsedPayments.payments);
   const existing = input.id ? await db.moneyEntry.findFirst({ where: { id: input.id, tripId }, select: {
-    id: true, currency: true, room: { select: { bookingId: true } },
+    id: true, currency: true, followsContext: true, room: { select: { bookingId: true } },
   } }) : null;
   if (input.id && !existing) return { ok: false, error: "This cost is no longer available." };
-  if (existing?.room && (bookingId !== existing.room.bookingId || followsContext)) {
+  if (existing?.room && (bookingId !== existing.room.bookingId || (followsContext && !existing.followsContext))) {
     return { ok: false, fieldErrors: { context: "Keep room costs linked to their stay and choose their shares directly." } };
   }
   const currency = requestedCurrency === existing?.currency ? existing.currency : parseCurrency(requestedCurrency);

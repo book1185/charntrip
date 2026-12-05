@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Select as SelectPrimitive } from "radix-ui";
 import { Check, ChevronDown } from "lucide-react";
+import { DialogBoundaryContext } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 function Select(props: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -45,21 +46,25 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
 function SelectContent({ className, children, fitContent = false, ...props }: React.ComponentProps<typeof SelectPrimitive.Content> & {
   fitContent?: boolean;
 }) {
+  const dialogBoundary = React.useContext(DialogBoundaryContext);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         data-slot="select-content"
         position="popper"
         sideOffset={6}
+        collisionBoundary={dialogBoundary}
         collisionPadding={12}
+        sticky="always"
+        hideWhenDetached
         className={cn(
           "z-[70] max-w-[var(--radix-select-content-available-width)] max-h-[var(--radix-select-content-available-height)] overflow-hidden rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg",
-          fitContent ? "w-max min-w-[var(--radix-select-trigger-width)]" : "w-[var(--radix-select-trigger-width)]",
+          fitContent ? "w-max min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))]" : "w-[var(--radix-select-trigger-width)]",
           className,
         )}
         {...props}
       >
-        <SelectPrimitive.Viewport>{children}</SelectPrimitive.Viewport>
+        <SelectPrimitive.Viewport className="min-h-0 overscroll-contain">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

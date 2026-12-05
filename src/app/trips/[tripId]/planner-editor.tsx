@@ -25,7 +25,6 @@ import { localizeUserMessage } from "@/lib/localize-message";
 import { isPrivateTripImageUrl } from "@/lib/resource-urls";
 import { useToast } from "@/components/ui/toast";
 import { saveTraveler, deleteBooking, saveBooking, saveItem, saveMoneyEntry, updateDay, updateTrip } from "./actions";
-import { StayRooms } from "./stay-rooms";
 import { transportModeGroups } from "./transport-modes";
 import { TimeZoneField } from "./time-zone-field";
 import { ClearableDateTimeInput } from "@/components/clearable-date-time-input";
@@ -842,11 +841,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           </div>
         </form>}
 
-        {editor?.kind === "booking" && bookingKind === "STAY" &&
-          editor.booking?.kind === "STAY" && editor.booking.status === "ACTIVE" && (
-            <StayRooms booking={trip.bookings.find(({ id }) => id === editor.booking?.id) ?? editor.booking}
-              trip={trip} canEdit={canEdit && !pending} locale={locale} />
-          )}
         {editor?.kind === "booking" && <form id={formId} className="planner-form" onSubmit={submitBooking}>
           <Field label={translate(locale, "plannerEditor", "bookingName")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={editor.booking?.title ?? ""} placeholder={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "rentalNameExample") : bookingKind === "PASS" ? translate(locale, "plannerEditor", "jrPass") : translate(locale, "plannerEditor", "hotelInOsaka")} disabled={!canEdit} /></Field>
           <Field label={translate(locale, "plannerEditor", "type")}><FieldSelect locale={locale} name="kind" value={bookingKind} onValueChange={changeBookingKind} disabled={!canEdit}><SelectItem value="STAY">{translate(locale, "plannerEditor", "stay")}</SelectItem><SelectItem value="RENTAL">{translate(locale, "plannerEditor", "rental")}</SelectItem><SelectItem value="PASS">{translate(locale, "plannerEditor", "ticketOrPass")}</SelectItem></FieldSelect></Field>
@@ -943,8 +937,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           </div>
           {bookingKind === "STAY" && editor.booking?.kind !== "STAY" && (
             <p className="field-hint">{locale === "th"
-              ? "บันทึกการจองที่พักก่อน แล้วเปิดรายการนี้อีกครั้งเพื่อเพิ่มห้องพัก"
-              : "Save the stay, then reopen it to add rooms."}</p>
+              ? "บันทึกการจองก่อน แล้วเพิ่มห้องพักจากรายการที่พักในเมนูการจอง"
+              : "Save the stay, then add rooms from its card in Bookings."}</p>
           )}
           {editor.booking && canEdit && <Button variant="ghost" className="delete-booking-button" type="button" disabled={pending} onClick={() => editor.booking && confirmBookingDeletion(editor.booking)}><Trash2 aria-hidden="true" />{translate(locale, "plannerEditor", "deleteBooking")}</Button>}
         </form>}
@@ -970,7 +964,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               <Select value={costMethod} onValueChange={changeCostMethod} disabled={!canEdit || pending}>
                 <SelectTrigger id={costMethodId}><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {costMethodValues.filter((method) => method !== "FOLLOW" || (!isRoomCost && moneyContext !== "trip")).map((method) =>
+                  {costMethodValues.filter((method) => method !== "FOLLOW" || (moneyContext !== "trip" && (!isRoomCost || editor.entry?.followsContext))).map((method) =>
                     <SelectItem key={method} value={method}>{optionLabels.costMethods[method]}</SelectItem>)}
                 </SelectContent>
               </Select>

@@ -91,6 +91,7 @@ export function TripDocument({
   const bookingsLabel = translate(thai, "tripDocument", "bookings");
   const costsLabel = translate(thai, "tripDocument", "costs");
   const coverHref = safeHref(trip.coverImageUrl);
+  const travelersById = new Map(trip.travelers.map(({ id, name }) => [id, name]));
   const bookingsById = new Map(trip.bookings.map(booking => [booking.id, booking]));
   const hasBookings = trip.bookings.length > 0;
   const hasCosts = trip.moneyEntries.length > 0;
@@ -256,6 +257,17 @@ export function TripDocument({
                     <MapAction location={rentalPlaces.dropoff.location} url={rentalPlaces.dropoff.googleMapsUrl}
                       label={translate(thai, "tripDocument", "return")} />
                   </> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
+                  {booking.rooms && booking.rooms.length > 0 && <div className="document-rooms">
+                    <h4>{translate(locale, "tripDocument", "rooms")}</h4>
+                    <ul role="list">{booking.rooms.map((room) => {
+                      const guests = room.travelerIds.flatMap((id) => travelersById.get(id) ?? []);
+                      return <li key={room.id}>
+                        <strong>{room.title}</strong>
+                        <span>{dateRange(room.startDate ?? booking.startDate, room.endDate ?? booking.endDate)}</span>
+                        <span>{guests.join(", ") || translate(locale, "tripDocument", "noRoomGuests")}</span>
+                      </li>;
+                    })}</ul>
+                  </div>}
                   {booking.notes && <p className="document-notes">{booking.notes}</p>}
                   <Resources links={booking.links} attachments={booking.attachments} />
                 </section>

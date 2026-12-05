@@ -390,3 +390,22 @@
   .document-booking:target { outline: 0; }
   .document-separate-days .document-day { break-before: page; }
 }
+
+.document-rooms {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.document-rooms h4 { font-size: var(--type-meta); font-weight: 650; }
+.document-rooms ul { margin: 0; padding: 0; list-style: none; }
+.document-rooms li {
+  display: grid;
+  gap: 2px;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--border);
+  break-inside: avoid;
+}
+
+.document-rooms li > span { color: var(--muted-foreground); font-size: var(--type-meta); }

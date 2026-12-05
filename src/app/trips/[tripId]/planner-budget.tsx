@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatAmount, formatMoney, statusName, toCents } from "./planner-money";
+import { costDisplayStatus, formatAmount, formatMoney, statusName, toCents } from "./planner-money";
 import type { EditorState, MoneyEntryRecord, TripRecord } from "./types";
 
 type BudgetProps = {
@@ -38,6 +38,7 @@ function buildCostRows(trip: TripRecord) {
 
   return trip.moneyEntries.map((entry) => {
     const booking = entry.bookingId ? bookings.get(entry.bookingId) : undefined;
+    const room = booking?.rooms?.find(({ costId }) => costId === entry.id);
     const linkedStop = entry.itemId ? stops.get(entry.itemId) : undefined;
     const day = linkedStop?.day ?? (booking ? daysByDate.get(booking.startDate) : undefined) ?? (entry.dayId ? days.get(entry.dayId) : undefined);
     const amount = toCents(entry.amount);
@@ -60,9 +61,9 @@ function buildCostRows(trip: TripRecord) {
       entry, amount, shares,
       source: booking ? "booking" : linkedStop ? "stop" : day ? "day" : null,
       bookingCancelled: booking?.status === "CANCELLED",
-      linkedTitle: booking?.title ?? linkedStop?.stop.title ?? day?.title ?? null,
-      date: linkedStop?.day.date ?? booking?.startDate ?? entry.dayDate ?? day?.date ?? null,
-      status: entry.scope === "REFERENCE" ? "REFERENCE" : entry.stage === "ESTIMATE" ? "ESTIMATE" : entry.paymentStatus,
+      linkedTitle: room && booking ? `${booking.title} · ${room.title}` : booking?.title ?? linkedStop?.stop.title ?? day?.title ?? null,
+      date: linkedStop?.day.date ?? room?.startDate ?? booking?.startDate ?? entry.dayDate ?? day?.date ?? null,
+      status: costDisplayStatus(entry),
     };
   }).sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || a.entry.title.localeCompare(b.entry.title));
 }
