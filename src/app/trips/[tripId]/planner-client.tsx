@@ -21,7 +21,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
-import { TimelineResources } from "@/components/file-attachments-field";
+import { AttachedFiles, TimelineResources } from "@/components/file-attachments-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { addCalendarDays, dayOffset, formatTripRange } from "@/lib/trip-dates";
 import { stopDurationMinutes } from "@/lib/stop-timing";

@@ -423,7 +423,7 @@ export function TimelineResources({ attachments, imageUrl, links, thai }: {
   function addResource(resource: FileResource, kind: ResourceUrlKind, id: string, label: string) {
     if (kind === "photo" || isTripImageType(resource.contentType)) photos.push(resource);
     else if (resource.contentType) resources.push(resource);
-    else webLinks.push({ id, url: resource.url, label: label || resource.name });
+    else webLinks.push({ id, url: resource.url, label: label || resource.name, position: webLinks.length });
   }
 
   if (imageUrl) {

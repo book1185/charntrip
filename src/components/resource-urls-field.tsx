@@ -67,7 +67,7 @@ export function ResourceUrlsField({
   const hasCapacity = rows.length < MAX_RESOURCE_URLS;
   const resourceKindLabels: Record<ResourceUrlKind, string> = {
     auto: translate(thai, "plannerEditor", "automatic"),
-    photo: translate(thai, "plannerEditor", "photo"),
+    photo: translate(thai, "fileAttachmentsField", "photo"),
     pdf: "PDF",
     link: translate(thai, "plannerEditor", "webLink"),
   };
@@ -110,7 +110,7 @@ export function ResourceUrlsField({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="auto">{translate(thai, "plannerEditor", "automatic")}</SelectItem>
-              <SelectItem value="photo">{translate(thai, "plannerEditor", "photo")}</SelectItem>
+              <SelectItem value="photo">{translate(thai, "fileAttachmentsField", "photo")}</SelectItem>
               <SelectItem value="pdf">PDF</SelectItem>
               <SelectItem value="link">{translate(thai, "plannerEditor", "webLink")}</SelectItem>
             </SelectContent>
