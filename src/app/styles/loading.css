@@ -192,6 +192,10 @@
   .loading-auth-planner-time { grid-column: 2; grid-row: 1; width: 38px; height: 10px; }
   .loading-auth-planner-stop { grid-column: 2 / -1; grid-row: 2; width: min(90%, 200px); height: 13px; }
   .loading-auth-planner-category { grid-column: 2 / -1; grid-row: 3; width: 76px; height: 10px; }
+  .loading-auth-planner-split { height: 136px; margin-block: var(--space-3); border-radius: var(--radius); }
+  .loading-auth-planner-rooms { display: grid; gap: var(--space-3); padding-block: var(--space-3); border-block-start: 1px solid var(--border); }
+  .loading-auth-planner-rooms > .loading-auth-planner-category { grid-area: auto; }
+  .loading-auth-planner-room { height: 36px; }
   .loading-auth-art { order: -1; min-height: 0; height: clamp(190px, 55vw, 250px); border-radius: var(--radius-panel); }
   .loading-auth-place { inset: 14px auto auto 14px; }
   .loading-auth-footer { display: none; }

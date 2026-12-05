@@ -1,7 +1,7 @@
 "use client";
 import { translate } from "@/lib/messages";
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, FileDown, Link2, LoaderCircle, Share2 } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, FileDown, Link2, LoaderCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -106,6 +106,11 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
   const expired = link?.expiresAt && new Date(link.expiresAt).getTime() <= now;
   const exportUrl = `/trips/${tripId}/export?costs=${costs ? "1" : "0"}&attachments=${attachments ? "1" : "0"}`;
   const triggerLabel = canShare ? (translate(thai, "tripExport", "sharePdf")) : (translate(thai, "tripExport", "exportPdf"));
+  const included = [
+    thai ? "แผนเที่ยว" : "Itinerary",
+    ...(costs ? [thai ? "ค่าใช้จ่าย" : "costs"] : []),
+    ...(attachments ? [thai ? "ไฟล์แนบ" : "attachments"] : []),
+  ].join(", ");
   return <>
     <Button
       type="button"
@@ -128,15 +133,26 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
       <AppDialog title={translate(thai, "tripExport", "shareExport")} icon={<Share2 />} closeLabel={translate(thai, "tripExport", "close")} closeDisabled={pending} className="trip-export-dialog">
         <div className="app-dialog-body export-dialog-body">
           <section className="export-pdf-section"><div className="export-section-heading"><FileDown /><div><h3>{translate(thai, "tripExport", "aTravelReadyPdf")}</h3><p>{translate(thai, "tripExport", "cleanPagesWithClickableMapsWebLinksAndAttachments")}</p></div></div>
-            <div className="export-options"><label><Checkbox checked={costs} onCheckedChange={value => setCosts(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeCosts")}</label><label><Checkbox checked={attachments} onCheckedChange={value => setAttachments(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeAttachments")}</label></div>
+
             <Button variant="outline" asChild><a href={exportUrl} target="_blank" rel="noopener noreferrer"><FileDown />{translate(thai, "tripExport", "previewSavePdf")}<ExternalLink size={14} /></a></Button>
             <p className="export-hint">{translate(thai, "tripExport", "choosePaperSizeAndPagesInThePrintDialog")}</p>
           </section>
+          <details className="task-options">
+            <summary><span>{thai ? "ข้อมูลที่จะแชร์" : "What to include"}<small className="task-options-caption">{included}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <div className="task-options-body">
+            <div className="export-options"><label><Checkbox checked={costs} onCheckedChange={value => setCosts(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeCosts")}</label><label><Checkbox checked={attachments} onCheckedChange={value => setAttachments(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeAttachments")}</label></div>
+            </div>
+          </details>
           {canShare && <section className="export-link-section"><div className="export-section-heading"><Link2 /><div><h3>{translate(thai, "tripExport", "aLinkToYourItinerary")}</h3><p>{translate(thai, "tripExport", "anyoneWithTheLinkCanViewSavedChangesAppearAutomatically")}</p></div></div>
             {loading ? <TripShareSettingsSkeleton label={translate(thai, "tripExport", "loadingSettings")} /> : loadFailed ? <Button variant="outline" onClick={() => { setLoadFailed(false); setLoading(true); setLoadAttempt(current => current + 1); }}>{translate(thai, "tripExport", "retryLoadingSettings")}</Button> : <>
               <p className="export-hint">{translate(thai, "tripExport", "usesTheCostAndAttachmentOptionsAboveEmailsAndPaymentDetailsStayPrivate")}</p>
-              <div className="export-expiry-field"><label htmlFor="share-expiry">{translate(thai, "tripExport", "linkExpires")}</label><Select value={expiry} onValueChange={setExpiry} disabled={pending}><SelectTrigger id="share-expiry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">{translate(thai, "tripExport", "in24Hours")}</SelectItem><SelectItem value="7">{translate(thai, "tripExport", "in7Days")}</SelectItem><SelectItem value="30">{translate(thai, "tripExport", "in30Days")}</SelectItem><SelectItem value="custom">{translate(thai, "tripExport", "chooseDateTime")}</SelectItem><SelectItem value="never">{translate(thai, "tripExport", "never")}</SelectItem></SelectContent></Select></div>
-              {expiry === "custom" && <label className="export-custom-expiry">{translate(thai, "tripExport", "dateTimeOnYourDevice")}<Input type="datetime-local" value={custom} onChange={event => setCustom(event.target.value)} disabled={pending} /></label>}
+              <details className="task-options">
+                <summary><span>{translate(thai, "tripExport", "linkExpires")}{expiry === "7" && <small className="task-options-caption">{translate(thai, "tripExport", "in7Days")}</small>}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-options-body">
+                  <div className="export-expiry-field"><label htmlFor="share-expiry">{translate(thai, "tripExport", "linkExpires")}</label><Select value={expiry} onValueChange={setExpiry} disabled={pending}><SelectTrigger id="share-expiry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">{translate(thai, "tripExport", "in24Hours")}</SelectItem><SelectItem value="7">{translate(thai, "tripExport", "in7Days")}</SelectItem><SelectItem value="30">{translate(thai, "tripExport", "in30Days")}</SelectItem><SelectItem value="custom">{translate(thai, "tripExport", "chooseDateTime")}</SelectItem><SelectItem value="never">{translate(thai, "tripExport", "never")}</SelectItem></SelectContent></Select></div>
+                  {expiry === "custom" && <label className="export-custom-expiry">{translate(thai, "tripExport", "dateTimeOnYourDevice")}<Input type="datetime-local" value={custom} onChange={event => setCustom(event.target.value)} disabled={pending} /></label>}
+                </div>
+              </details>
               {link && <div className="export-share-result"><div className="export-share-state">{expired ? (translate(thai, "tripExport", "linkExpired")) : (translate(thai, "tripExport", "linkIsAvailable"))}</div><div className="export-copy-row"><Input value={shareUrl} readOnly aria-label={translate(thai, "tripExport", "shareLink")} onFocus={event => event.currentTarget.select()} /><Button variant="outline" size="icon" disabled={Boolean(expired)} aria-label={translate(thai, "tripExport", "copyLink")} onClick={copyShareLink}>{copied ? <Check /> : <Copy />}</Button><Button variant="ghost" size="icon" asChild><a href={sharePath} target="_blank" rel="noopener noreferrer" aria-label={translate(thai, "tripExport", "openSharedItinerary")}><ExternalLink /></a></Button></div><p className="export-hint">{link.expiresAt ? `${translate(thai, "tripExport", "availableUntil")} ${new Date(link.expiresAt).toLocaleString(dateLocale)}` : (translate(thai, "tripExport", "noExpiry"))}</p></div>}
             </>}
           </section>}

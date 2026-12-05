@@ -46,6 +46,15 @@ export type ItemRecord = {
   attachments: AttachmentRecord[];
 };
 
+export type BookingRoomRecord = {
+  id: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  costId: string | null;
+  travelerIds: string[];
+};
+
 export type BookingRecord = {
   id: string;
   kind: "STAY" | "RENTAL" | "PASS";
@@ -66,6 +75,7 @@ export type BookingRecord = {
   links: LinkRecord[];
   attachments: AttachmentRecord[];
   dayIds: string[];
+  rooms?: BookingRoomRecord[];
 };
 
 export type MoneyPaymentRecord = {

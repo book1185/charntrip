@@ -738,6 +738,14 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
   let savedId = "";
   try {
     const result = await withTransaction(tx, async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE`;
+    if (existing) {
+      const rooms = await tx.bookingRoom.findMany({ where: { bookingId: existing.id }, select: { startDate: true, endDate: true } });
+      if (rooms.length && (kind !== BookingKind.STAY || rooms.some((room) =>
+        (room.startDate ?? start) < start || (room.endDate ?? end) > end || (room.endDate ?? end) <= (room.startDate ?? start)))) {
+        throw new TripRangeError("Adjust the room dates before changing this stay.");
+      }
+    }
     if (datesChanged) await createMissingDays(tx, tripId, start, end, input.confirmExtend === true);
     const data = {
       kind, icon: icon as BookingIconEnum, title, vendor: cleanText(input.vendor, 120) || null, location: cleanText(input.location, 160) || null, googleMapsUrl, imageUrl: imageUrl || null,
@@ -791,6 +799,14 @@ export async function moveBooking(tripId: string, bookingId: string, newStartKey
       const newEnd = shiftDate(booking.endDate, offset);
       await createMissingDays(tx, tripId, newStart, newEnd, confirmExtend);
       await tx.booking.update({ where: { id: bookingId }, data: { startDate: newStart, endDate: newEnd } });
+      const rooms = await tx.bookingRoom.findMany({ where: { bookingId } });
+      for (const room of rooms) {
+        if (!room.startDate && !room.endDate) continue;
+        await tx.bookingRoom.update({ where: { id: room.id }, data: {
+          startDate: room.startDate ? shiftDate(room.startDate, offset) : null,
+          endDate: room.endDate ? shiftDate(room.endDate, offset) : null,
+        } });
+      }
       await tx.moneyEntry.updateMany({ where: { bookingId }, data: { dayId: null } });
       const days = await tx.tripDay.findMany({ where: { tripId, date: { gte: newStart, lte: newEnd } }, orderBy: { date: "asc" }, select: { id: true, date: true } });
       const previousPositions = await tx.bookingDay.findMany({ where: { bookingId }, include: { day: { select: { date: true } } } });
@@ -830,6 +846,75 @@ function splitCents(total: number, count: number) {
   const base = Math.floor(total / count);
   const remainder = total % count;
   return Array.from({ length: count }, (_, index) => base + (index < remainder ? 1 : 0));
+}
+
+export async function saveStayRoom(tripId: string, bookingId: string, input: {
+  id?: string; title: string; startDate: string; endDate: string; travelerIds: string[];
+  price: string; priceBasis: string; currency: string;
+}): Promise<ActionResult> {
+  const access = await writableTrip(tripId);
+  if ("error" in access) return { ok: false, error: access.error };
+  const title = cleanText(input.title, 140);
+  const checkIn = input.startDate ? dateFromKey(input.startDate) : null;
+  const checkOut = input.endDate ? dateFromKey(input.endDate) : null;
+  const price = parseMoney(input.price);
+  const currency = input.price ? parseCurrency(input.currency) : null;
+  if (!title) return { ok: false, fieldErrors: { title: "name" } };
+  if ((input.startDate && !checkIn) || (input.endDate && !checkOut)) return { ok: false, fieldErrors: { dates: "dates" } };
+  if (!price.valid || (input.price && (!price.cents || !currency))) return { ok: false, fieldErrors: { price: "price" } };
+  const result = await getPrismaClient().$transaction(async (tx): Promise<ActionResult> => {
+    await tx.$queryRaw`SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE`;
+    const stay = await tx.booking.findFirst({ where: { id: bookingId, tripId, kind: "STAY", status: "ACTIVE" } });
+    if (!stay) return { ok: false };
+    const existing = input.id ? await tx.bookingRoom.findFirst({ where: { id: input.id, bookingId } }) : null;
+    if (input.id && !existing) return { ok: false };
+    const start = checkIn ?? stay.startDate;
+    const end = checkOut ?? stay.endDate;
+    const nights = dayOffset(start, end);
+    if (start < stay.startDate || end > stay.endDate || nights < 1) return { ok: false, fieldErrors: { dates: "dates" } };
+    const requested = cleanIds(input.travelerIds);
+    const travelerIds = (await validTravelerIds(tripId, requested, tx)).sort();
+    if (!travelerIds.length || travelerIds.length !== requested.length) return { ok: false, fieldErrors: { guests: "guests" } };
+    if (existing?.costId && price.cents) return { ok: false, fieldErrors: { price: "price" } };
+
+    let costId = existing?.costId ?? null;
+    if (price.cents && currency) {
+      const amount = price.cents * (input.priceBasis === "nightly" ? nights : 1);
+      if (amount > 99_999_999_999) return { ok: false, fieldErrors: { price: "price" } };
+      const shares = splitCents(amount, travelerIds.length);
+      const cost = await tx.moneyEntry.create({ data: {
+        tripId, bookingId, title: cleanText(`${stay.title} · ${title}`, 140),
+        category: MoneyCategory.LODGING, amount: amount / 100, currency,
+        shares: { create: travelerIds.map((travelerId, index) => ({ travelerId, amount: shares[index] / 100 })) },
+      } });
+      costId = cost.id;
+    }
+    const data = { title, startDate: checkIn, endDate: checkOut, costId };
+    if (existing) {
+      await tx.bookingRoom.update({ where: { id: existing.id }, data: {
+        ...data,
+        occupants: { deleteMany: {}, create: travelerIds.map((travelerId) => ({ travelerId })) },
+      } });
+    } else {
+      await tx.bookingRoom.create({ data: {
+        ...data, bookingId, occupants: { create: travelerIds.map((travelerId) => ({ travelerId })) },
+      } });
+    }
+    return { ok: true };
+  });
+  if (result.ok) refresh(tripId);
+  return result;
+}
+
+export async function removeStayRoom(tripId: string, bookingId: string, roomId: string): Promise<ActionResult> {
+  const access = await writableTrip(tripId);
+  if ("error" in access) return { ok: false, error: access.error };
+  const result = await getPrismaClient().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE`;
+    return tx.bookingRoom.deleteMany({ where: { id: roomId, bookingId, booking: { tripId, kind: "STAY", status: "ACTIVE" } } });
+  });
+  if (result.count) refresh(tripId);
+  return { ok: Boolean(result.count) };
 }
 
 async function detachMoneyContext(tx: Prisma.TransactionClient, input: {
@@ -946,8 +1031,13 @@ async function saveMoneyEntryInTrip(tx: Prisma.TransactionClient | undefined, tr
   if (scope === CostScope.REFERENCE) sharesInCents = [];
   const status = statusFromPayments(total.cents, fallbackStatus, parsedPayments.payments);
   const payerId = payerFromPayments(payerCandidate && validPeopleSet.has(payerCandidate) ? payerCandidate : null, parsedPayments.payments);
-  const existing = input.id ? await db.moneyEntry.findFirst({ where: { id: input.id, tripId }, select: { id: true, currency: true } }) : null;
+  const existing = input.id ? await db.moneyEntry.findFirst({ where: { id: input.id, tripId }, select: {
+    id: true, currency: true, room: { select: { bookingId: true } },
+  } }) : null;
   if (input.id && !existing) return { ok: false, error: "This cost is no longer available." };
+  if (existing?.room && (bookingId !== existing.room.bookingId || followsContext)) {
+    return { ok: false, fieldErrors: { context: "Keep room costs linked to their stay and choose their shares directly." } };
+  }
   const currency = requestedCurrency === existing?.currency ? existing.currency : parseCurrency(requestedCurrency);
   if (requestedCurrency && !currency) return { ok: false, fieldErrors: { currency: "Choose a currency like THB or JPY." } };
   let removedFiles: string[] = [];

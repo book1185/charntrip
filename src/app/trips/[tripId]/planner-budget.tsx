@@ -250,14 +250,21 @@ export function PlannerBudget({ trip, locale, canEdit, onEdit, onDelete, onViewS
             {trip.travelers.length > 0 && <FilterSelect label={copy.traveler} value={filters.traveler} onChange={updateFilter("traveler")} anyLabel={copy.everyone}>
               {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
             </FilterSelect>}
-            <FilterSelect label={copy.category} value={filters.category} onChange={updateFilter("category")} anyLabel={copy.allCategories}>
-              {categories.map((category) => <SelectItem key={category} value={category}>{categoryLabel(category, locale)}</SelectItem>)}
-            </FilterSelect>
-            <FilterSelect label={copy.status} value={filters.status} onChange={updateFilter("status")} anyLabel={copy.anyStatus}>
-              {statuses.map((status) => <SelectItem key={status} value={status}>{statusName(status, locale)}</SelectItem>)}
-            </FilterSelect>
-            <label className="ledger-filter-field"><span>{copy.from}</span><Input type="date" value={filters.from} onChange={(event) => updateFilter("from")(event.target.value)} /></label>
-            <label className="ledger-filter-field"><span>{copy.to}</span><Input type="date" value={filters.to} onChange={(event) => updateFilter("to")(event.target.value)} /></label>
+            <details className="task-options ledger-more-filters" open={Boolean(
+              (currencies.length <= 1 && !trip.travelers.length) || filters.category || filters.status || filters.from || filters.to
+            ) || undefined}>
+              <summary>{locale === "th" ? "หมวดหมู่ สถานะ และวันที่" : "Category, status and dates"}<ChevronDown size={16} aria-hidden="true" /></summary>
+              <div className="ledger-extra-fields">
+                <FilterSelect label={copy.category} value={filters.category} onChange={updateFilter("category")} anyLabel={copy.allCategories}>
+                  {categories.map((category) => <SelectItem key={category} value={category}>{categoryLabel(category, locale)}</SelectItem>)}
+                </FilterSelect>
+                <FilterSelect label={copy.status} value={filters.status} onChange={updateFilter("status")} anyLabel={copy.anyStatus}>
+                  {statuses.map((status) => <SelectItem key={status} value={status}>{statusName(status, locale)}</SelectItem>)}
+                </FilterSelect>
+                <label className="ledger-filter-field"><span>{copy.from}</span><Input type="date" value={filters.from} onChange={(event) => updateFilter("from")(event.target.value)} /></label>
+                <label className="ledger-filter-field"><span>{copy.to}</span><Input type="date" value={filters.to} onChange={(event) => updateFilter("to")(event.target.value)} /></label>
+              </div>
+            </details>
             {activeFilters > 0 && <Button variant="ghost" onClick={() => { setFilters(emptyFilters); setSelectedCurrency(""); }}>{copy.clear}</Button>}
         </div>
         <div className="ledger-list">

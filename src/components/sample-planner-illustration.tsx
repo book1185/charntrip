@@ -1,4 +1,4 @@
-import { CalendarDays, MapPin, Route, Ticket, UsersRound, Utensils, Wallet } from "lucide-react";
+import { BedDouble, CalendarDays, GitBranch, MapPin, Route, Ticket, UsersRound, Wallet } from "lucide-react";
 import { travelPreviewTimes } from "@/components/travel-preview";
 import type { Messages } from "@/lib/locale";
 
@@ -9,18 +9,17 @@ const plannerTabs = [
   { id: "budget", icon: Wallet },
 ] as const;
 
-const stopCategories = ["ATTRACTION", "FOOD", "ATTRACTION"] as const;
-
-export function SamplePlannerIllustration({ messages }: { messages: Messages }) {
+export function SamplePlannerIllustration({ messages, locale, className = "auth-route-sample" }: { messages: Messages; locale: string; className?: string }) {
+  const thai = locale === "th";
   const { example, place, stops } = messages.copy.travelPreview;
   const dayLabel = messages.copy.plannerClient.dayIndex1.replace("{index1}", "1");
   const dayCount = messages.copy.plannerClient.dayCountOne.replace("{count}", "1");
-  const travelerCount = messages.copy.plannerClient.travelerCountMany.replace("{count}", "2");
-  const icons = { ATTRACTION: MapPin, FOOD: Utensils };
+  const travelerCount = messages.copy.plannerClient.travelerCountMany.replace("{count}", "4");
+  const street = thai ? "เดินเล่นย่านโคมาจิ" : "Komachi Street";
 
   return (
-    <section className="auth-route-sample" aria-labelledby="auth-route-sample-title">
-      <h2 id="auth-route-sample-title">{example}</h2>
+    <section className={className} aria-labelledby="sample-planner-title">
+      <h2 id="sample-planner-title">{example}</h2>
       <div className="sample-planner-illustration" aria-hidden="true">
         <header className="trip-hero sample-trip-hero">
           <div className="trip-hero-content">
@@ -46,25 +45,36 @@ export function SamplePlannerIllustration({ messages }: { messages: Messages }) 
             <div className="day-heading-copy"><h3>{dayLabel}</h3></div>
           </div>
           <div className="timeline-list sample-planner-timeline">
-            {stops.map((stop, index) => {
-              const category = stopCategories[index] ?? "ATTRACTION";
-              const Icon = icons[category];
-              return (
-                <article className="timeline-entry" key={stop}>
-                  <div className="timeline-time">{travelPreviewTimes[index]}</div>
-                  <span className="timeline-marker" data-category={category}><Icon size={16} /></span>
-                  <h4 className="timeline-title">{stop}</h4>
-                  <div className="timeline-entry-details">
-                    <div className="timeline-meta"><span className="timeline-category">{messages.copy.plannerOptions.categories[category]}</span></div>
-                  </div>
-                </article>
-              );
-            })}
+            <article className="timeline-entry">
+              <time className="timeline-time">{travelPreviewTimes[0]}</time>
+              <span className="timeline-marker" data-category="ATTRACTION"><MapPin size={16} /></span>
+              <h4 className="timeline-title">{stops[0]}</h4>
+              <div className="timeline-entry-details"><span className="timeline-category">{messages.copy.plannerOptions.categories.ATTRACTION}</span></div>
+            </article>
+          </div>
+          <div className="split-plan sample-split-plan">
+            <div className="sample-feature-heading"><GitBranch size={16} />{thai ? "แผนแยกกลุ่ม" : "Split plans"}</div>
+            <div className="split-plan-routes">
+              <div className="split-plan-route"><strong>{thai ? "เมย์และนก" : "May and Nook"}</strong><div>12:30 · {stops[1]}</div></div>
+              <div className="split-plan-route"><strong>{thai ? "เจและเฟิร์น" : "Jay and Fern"}</strong><div>12:30 · {street}</div></div>
+            </div>
+            <div className="split-plan-meetup"><MapPin size={16} /><div><small>{thai ? "กลับมาเจอกัน" : "Meet back up"}</small><strong>16:00 · {stops[2]}</strong></div></div>
+          </div>
+          <div className="stay-rooms sample-stay-rooms">
+            <div className="sample-feature-heading"><BedDouble size={16} />{thai ? "ห้องพัก" : "Rooms"}</div>
+            <p className="sample-stay-hotel">{thai ? "โรงแรมคามาคุระ" : "Kamakura Hotel"}</p>
+            <div className="sample-room-line"><div><strong>{thai ? "ห้องทวิน" : "Twin room"}</strong><small>{thai ? "เมย์และนก" : "May and Nook"}</small></div><strong>¥12,000</strong></div>
+            <div className="sample-room-line"><div><strong>{thai ? "ห้องเดี่ยว" : "Single room"}</strong><small>{thai ? "เจ" : "Jay"}</small></div><strong>¥8,000</strong></div>
+            <p className="sample-stay-hotel">{thai ? "เอโนชิมะอินน์" : "Enoshima Inn"}</p>
+            <div className="sample-room-line"><div><strong>{thai ? "ห้องวิวทะเล" : "Ocean view room"}</strong><small>{thai ? "เฟิร์น" : "Fern"}</small></div><strong>¥10,000</strong></div>
           </div>
         </div>
       </div>
       <ol className="sr-only">
-        {stops.map((stop, index) => <li key={stop}><time>{travelPreviewTimes[index]}</time> {stop}</li>)}
+        <li><time>{travelPreviewTimes[0]}</time> {stops[0]}</li>
+        <li><time>{travelPreviewTimes[1]}</time> {thai ? "เมย์และนก" : "May and Nook"} · {stops[1]}</li>
+        <li><time>{travelPreviewTimes[1]}</time> {thai ? "เจและเฟิร์น" : "Jay and Fern"} · {street}</li>
+        <li><time>{travelPreviewTimes[2]}</time> {thai ? "กลับมาเจอกัน" : "Meet back up"} · {stops[2]}</li>
       </ol>
     </section>
   );

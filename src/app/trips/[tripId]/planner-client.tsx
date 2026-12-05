@@ -2,11 +2,11 @@
 
 import { getMessages, translate } from "@/lib/messages";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { startTransition, useEffect, useRef, useState, ViewTransition, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   ArrowUp, ArrowDown, ExternalLink, BedDouble, CalendarDays, CalendarRange,
   ArrowRight, CarFront, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, FileJson, GripVertical,
-  MapPin, Pencil, Plus, Route, Ticket, Trash2, Users, Utensils, Wallet, X,
+  MapPin, MessageSquareText, Pencil, Plus, Route, Ticket, Trash2, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { BookingIconGlyph } from "@/components/booking-icon";
 import { MapLink } from "@/components/map-link";
@@ -28,8 +28,10 @@ import { stopDurationMinutes } from "@/lib/stop-timing";
 import { deleteDay, deleteMoneyEntry, deleteItem, moveBooking, moveItemToDay, reorderDayEntry, saveAttendance, setBookingStatus, sortDayByTime } from "./actions";
 import { TripExport } from "@/components/trip-export";
 import { PlanJsonEditor } from "./plan-json-editor";
-import { AiPlannerButton } from "./ai-planner";
+import { AiPlanner, AiPlannerButton } from "./ai-planner";
 import { PlannerBudget } from "./planner-budget";
+import { StayRooms } from "./stay-rooms";
+import { SplitPlanOverview } from "./split-plan-overview";
 import { costWithoutSharesLabel, formatMoney, statusName, toCents } from "./planner-money";
 import { PlannerEditor } from "./planner-editor";
 import { TripDatesDialog } from "./trip-dates-dialog";
@@ -242,12 +244,14 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   const tabScrollOffsets = useRef<Partial<Record<PlannerTab, number>>>({});
   const pendingTabOffset = useRef<number | null>(null);
   const [requestedDayId, setSelectedDayId] = useState(trip.days[0]?.id ?? null);
+  const [travelerFilter, setTravelerFilter] = useState("all");
   const [sourceTarget, setSourceTarget] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
   const [dayAttendanceDraft, setDayAttendanceDraft] = useState<{ dayId: string; ids: string[]; extraDayIds: string[] } | null>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moveBookingId, setMoveBookingId] = useState<string | null>(null);
   const [moveStartDate, setMoveStartDate] = useState("");
@@ -294,6 +298,15 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     const positionByRef = new Map(orderDraft.refs.map((ref, index) => [ref, index]));
     selectedDayEntries.sort((a, b) => (positionByRef.get(a.ref) ?? a.position) - (positionByRef.get(b.ref) ?? b.position));
   }
+  const filterId = trip.travelers.some(({ id }) => id === travelerFilter) ? travelerFilter : "all";
+  const matchesTraveler = (entry: TimelineEntry) => {
+    if (filterId === "all" || !selectedDay) return true;
+    if (entry.kind === "item") return attendanceForItem(entry.item, selectedDay).includes(filterId);
+    if (entry.booking.travelerIds.includes(filterId)) return true;
+    return Boolean(entry.booking.rooms?.some((room) => room.travelerIds.includes(filterId) &&
+      selectedDay.date >= (room.startDate ?? entry.booking.startDate) &&
+      selectedDay.date <= (room.endDate ?? entry.booking.endDate)));
+  };
 
   function usesBottomTabs() {
     return tabsList.current && getComputedStyle(tabsList.current).position === "fixed";
@@ -312,6 +325,14 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     return true;
   }
 
+  function transitionToTab(tab: PlannerTab) {
+    startTransition(() => setActiveTab(tab));
+  }
+
+  function selectDay(dayId: string | null) {
+    startTransition(() => setSelectedDayId(dayId));
+  }
+
   function changeTab(value: string) {
     const nextTab = value as PlannerTab;
     if (nextTab === activeTab) return;
@@ -320,7 +341,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       ? tabScrollOffsets.current[nextTab] ?? (scrolledToPanel ? -12 : null)
       : null;
     setSourceTarget(null);
-    setActiveTab(nextTab);
+    transitionToTab(nextTab);
   }
 
   useEffect(() => {
@@ -369,23 +390,24 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   }
 
   function viewCostSource(entry: MoneyEntryRecord) {
+    setTravelerFilter("all");
     rememberTabScroll();
     pendingTabOffset.current = null;
     if (entry.bookingId && trip.bookings.some(({ id }) => id === entry.bookingId)) {
-      setActiveTab("bookings");
+      transitionToTab("bookings");
       setSourceTarget(`planner-booking-${entry.bookingId}`);
       return;
     }
     const stopDay = entry.itemId ? trip.days.find(({ items }) => items.some(({ id }) => id === entry.itemId)) : null;
     const day = stopDay ?? trip.days.find(({ id }) => id === entry.dayId);
     if (!day) return;
-    setSelectedDayId(day.id);
-    setActiveTab("itinerary");
+    selectDay(day.id);
+    transitionToTab("itinerary");
     setSourceTarget(stopDay ? `planner-entry-item:${entry.itemId}` : `planner-day-${day.id}`);
   }
 
   function refreshAfterSave(dayId?: string) {
-    if (dayId) setSelectedDayId(dayId);
+    if (dayId) selectDay(dayId);
     setEditor(null);
     router.refresh();
   }
@@ -439,7 +461,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   async function moveStop(itemId: string, destination: string) {
     const saved = await saveTimelineChange(() => moveItemToDay(trip.id, itemId, destination), translate(locale, "plannerClient", "couldNotMoveStop"));
     if (saved) {
-      setSelectedDayId(destination);
+      selectDay(destination);
       const day = trip.days.find(({ id }) => id === destination);
       if (day) toast({ kind: "success", message: translate(locale, "plannerClient", "stopMovedToDate", { date: formatDay(day.date, locale) }) });
       setMoveStopDraft(null);
@@ -620,11 +642,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
         </div>
         <div className="trip-overview" id="trip-overview">
           <div className="trip-plan-actions" role="group" aria-label={translate(thai, "plannerClient", "tripActions")}>
-            {canEdit && <AiPlannerButton trip={trip} locale={locale} variant="secondary" />}
             <TripExport tripId={trip.id} canShare={canEdit} thai={thai} />
             {canEdit && (
               <ItineraryOptions label={translate(thai, "plannerClient", "tripOptions")} items={[
                 { label: translate(thai, "plannerClient", "editTripDetails"), icon: Pencil, action: () => setEditor({ kind: "trip" }) },
+                { label: translate(thai, "aiPlanner", "planWithAi"), icon: MessageSquareText, action: () => setAiOpen(true) },
                 { label: translate(thai, "plannerClient", "editJson"), icon: FileJson, action: () => setJsonOpen(true) },
               ]} />
             )}
@@ -644,12 +666,13 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
           ))}
         </TabsList>
 
+      <ViewTransition name="planner-sections" default="none" update="planner-panel-update">
       <TabsContent value="itinerary" forceMount className="planner-content itinerary-content">
         <h2 className="sr-only">{translate(thai, "plannerClient", "itinerary")}</h2>
         {canEdit && !trip.days.some(day => day.items.length || day.bookings.length) && <div className="ai-plan-invitation"><div><strong>{translate(thai, "plannerClient", "startWithAnAiDraft")}</strong><p>{translate(thai, "plannerClient", "takeAPromptToYourAiThenBringThePlanHereToMakeItYours")}</p></div><AiPlannerButton trip={trip} locale={locale} /></div>}
         {selectedDay ? <>
           <div className="day-dashboard">
-            <DayStrip days={trip.days} selectedId={selectedDayId} onSelect={setSelectedDayId} onAdd={openDates} canEdit={canEdit} locale={locale} visible={activeTab === "itinerary"} dropDay={dragPreview?.target?.kind === "day" && dragPreview.target.id !== selectedDayId ? dragPreview.target.id : undefined} />
+            <DayStrip days={trip.days} selectedId={selectedDayId} onSelect={selectDay} onAdd={openDates} canEdit={canEdit} locale={locale} visible={activeTab === "itinerary"} dropDay={dragPreview?.target?.kind === "day" && dragPreview.target.id !== selectedDayId ? dragPreview.target.id : undefined} />
             <div className="day-heading" id={`planner-day-${selectedDay.id}`} tabIndex={-1}
               data-single-day={trip.days.length === 1 || undefined} data-date-only={(!selectedDay.title && !selectedDay.route) || undefined}>
               <div className="day-heading-copy">
@@ -690,8 +713,21 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
           {trip.moneyEntries.some((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId) && (
             <div className="day-costs">{renderTimelineCosts(trip.moneyEntries.filter((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId))}</div>
           )}
-          {selectedDayEntries.length ? <div className="timeline-list" aria-label={translate(thai, "plannerClient", "itineraryTimeline")}>
+          {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
+            <Select value={filterId} onValueChange={setTravelerFilter}>
+              <SelectTrigger aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{thai ? "แผนของทุกคน" : "Everyone’s plan"}</SelectItem>
+                {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>}
+          {filterId === "all" && <SplitPlanOverview day={selectedDay} travelers={trip.travelers} locale={locale}
+            items={selectedDayEntries.flatMap((entry) => entry.kind === "item" ? [entry.item] : [])} />}
+          {selectedDayEntries.length && !selectedDayEntries.some(matchesTraveler) ? <p className="itinerary-filter-empty">{thai ? "วันนี้ยังไม่มีแผนสำหรับคนนี้" : "No plans for this traveler on this day."}</p>
+          : selectedDayEntries.length ? <div className="timeline-list" aria-label={translate(thai, "plannerClient", "itineraryTimeline")}>
             {selectedDayEntries.map((entry, entryIndex) => {
+              if (!matchesTraveler(entry)) return null;
               const item = entry.kind === "item" ? entry.item : null;
               const booking = entry.kind === "booking" ? entry.booking : null;
               const transport = item?.transportBookingId ? trip.bookings.find(({ id }) => id === item.transportBookingId) : undefined;
@@ -701,7 +737,12 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               const transportModeName = item?.transportMode === "OTHER"
                 ? item.transportModeOther || optionLabels.transportModes.OTHER
                 : item?.transportMode ? transportModeLabels[item.transportMode] ?? item.transportMode : null;
-              const travelerIds = item ? attendanceForItem(item, selectedDay) : booking?.travelerIds ?? [];
+              const travelerIds = item ? attendanceForItem(item, selectedDay) : [...new Set([
+                ...(booking?.travelerIds ?? []),
+                ...(booking?.rooms ?? []).filter((room) =>
+                  selectedDay.date >= (room.startDate ?? booking!.startDate) &&
+                  selectedDay.date <= (room.endDate ?? booking!.endDate)).flatMap((room) => room.travelerIds),
+              ])];
               const people = attendees(travelerIds);
               const dayRoster = new Set(selectedDay.travelerIds);
               const outside = item?.attendanceMode === "SELECTED" ? people.filter((person) => !dayRoster.has(person.id)) : [];
@@ -753,7 +794,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 </span>
                 <h4 className="timeline-title">{title}</h4>
                 {canEdit && <div className="timeline-entry-actions">
-                  <Button variant="ghost" size="icon" className="drag-grip" type="button" aria-disabled={orderSaving}
+                  {filterId === "all" && <Button variant="ghost" size="icon" className="drag-grip" type="button" aria-disabled={orderSaving}
                     aria-label={translate(thai, "plannerClient", "dragToReorderTitleOrUseTheArrowKeysToMove", { "title": title })} onPointerDown={(event) => {
                       if (timelineSaving.current || !event.isPrimary || event.button !== 0) return;
                       activePointer.current = { ref: entry.ref, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
@@ -763,10 +804,10 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                       if (event.key === "Escape") clearDrag();
                       if (event.key === "ArrowUp" && entryIndex > 0) { event.preventDefault(); void updateEntryOrder(selectedDay.id, entry.ref, entryIndex - 1); }
                       if (event.key === "ArrowDown" && entryIndex < selectedDayEntries.length - 1) { event.preventDefault(); void updateEntryOrder(selectedDay.id, entry.ref, entryIndex + 1); }
-                    }}><GripVertical aria-hidden="true" /></Button>
+                    }}><GripVertical aria-hidden="true" /></Button>}
                   <ItineraryOptions className="timeline-entry-menu" label={translate(thai, "plannerClient", "actionsForTitle", { "title": title })} items={editorItems}>
-                    <DropdownMenuItem disabled={orderSaving || entryIndex === 0} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex - 1)}><ArrowUp />{translate(thai, "plannerClient", "moveUp")}</DropdownMenuItem>
-                    <DropdownMenuItem disabled={orderSaving || entryIndex === selectedDayEntries.length - 1} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex + 1)}><ArrowDown />{translate(thai, "plannerClient", "moveDown")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={filterId !== "all" || orderSaving || entryIndex === 0} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex - 1)}><ArrowUp />{translate(thai, "plannerClient", "moveUp")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={filterId !== "all" || orderSaving || entryIndex === selectedDayEntries.length - 1} onSelect={() => void updateEntryOrder(selectedDay.id, entry.ref, entryIndex + 1)}><ArrowDown />{translate(thai, "plannerClient", "moveDown")}</DropdownMenuItem>
                     {item && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => confirmChange(translate(locale, "plannerClient", "deleteStopConfirm", { title: item.title }), translate(thai, "plannerClient", "linkedCostsAndPaymentsStayInBudget"), translate(thai, "plannerClient", "deleteStop"), () => deleteItem(trip.id, item.id), translate(locale, "plannerClient", "stopDeleted"))}><Trash2 />{translate(thai, "plannerClient", "deleteStop")}</DropdownMenuItem></>}
                   </ItineraryOptions>
                 </div>}
@@ -822,8 +863,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
             title={translate(thai, "plannerClient", "noTravelersYet")}
             description={translate(thai, "plannerClient", "addPeopleToSetWhoSJoiningEachDay")} />}
         </div>
-        {hasTravelers && (trip.days.length ? <>
-          <div className="attendance-section-heading"><h3>{translate(thai, "plannerClient", "travelersByDay")}</h3></div>
+        {hasTravelers && (trip.days.length ? <details className="task-options attendance-disclosure">
+          <summary>{translate(thai, "plannerClient", "travelersByDay")}<ChevronDown size={16} aria-hidden="true" /></summary>
           <div className="attendance-table-wrap"><table className="attendance-table">
             <thead><tr><th scope="col">{translate(thai, "plannerClient", "traveler")}</th>{trip.days.map((day) => <th scope="col" key={day.id}>
               <span>{formatDay(day.date, locale, { weekday: "short" })}</span>
@@ -859,7 +900,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 : <div key={day.id} className="attendance-day-row">{content}</div>;
             })}
           </div>
-        </> : <EmptyState className="itinerary-empty-note" icon={CalendarDays}
+        </details> : <EmptyState className="itinerary-empty-note" icon={CalendarDays}
           title={translate(thai, "plannerClient", "noTripDatesYet")}
           description={translate(thai, "plannerClient", "addDatesToChooseTravelersForEachDay")}
           action={canEdit && <Button variant="outline" onClick={(event) => openDates(event.currentTarget)}><Plus aria-hidden="true" />{translate(thai, "plannerClient", "addDates")}</Button>} />)}
@@ -875,8 +916,10 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               <div className="booking-list">{group.map((booking) => {
                 const span = daysBetween(booking.startDate, booking.endDate);
                 const touched = span + 1;
-                const names = booking.travelerIds.map((id) => trip.travelers.find((traveler) => traveler.id === id)).filter(Boolean) as TripRecord["travelers"];
-                const costs = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id);
+                const roomGuestIds = new Set([...booking.travelerIds, ...(booking.rooms ?? []).flatMap((room) => room.travelerIds)]);
+                const names = trip.travelers.filter(({ id }) => roomGuestIds.has(id));
+                const roomCostIds = new Set((booking.rooms ?? []).map(({ costId }) => costId));
+                const costs = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
                 const rentalAgreementDays = kind === "RENTAL" ? booking.billableDays : null;
                 const extraDetails = Boolean(booking.links.length || booking.attachments.length || booking.notes);
                 const endpoints = kind === "STAY"
@@ -951,6 +994,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                       </div>}
                     </dl>
                   </div>
+                  {kind === "STAY" && <StayRooms booking={booking} trip={trip} canEdit={canEdit} locale={locale}
+                    onEditCost={(button, entry) => openEditor(button, { kind: "money", entry })} />}
                   {canEdit && costs.length === 0 && <div className="booking-row-cost-action">
                     <Button type="button" variant="outline" onClick={(event) => openEditor(event.currentTarget, { kind: "money", bookingId: booking.id })}>
                       <Plus aria-hidden="true" />{translate(thai, "plannerClient", "addCost")}
@@ -989,9 +1034,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
         <PlannerBudget trip={trip} locale={locale} canEdit={canEdit} onEdit={openEditor} onViewSource={viewCostSource}
           onDelete={(id, title) => confirmChange(translate(thai, "plannerClient", "deleteTitle", { "title": title }), translate(thai, "plannerClient", "thisCostAndItsPaymentRecordsWillBeRemovedFromBudget"), translate(thai, "plannerClient", "deleteCost"), () => deleteMoneyEntry(trip.id, id), translate(locale, "plannerClient", "costDeleted"))} />
       </TabsContent>
+      </ViewTransition>
 
       </Tabs>
 
+      {aiOpen && <AiPlanner trip={trip} locale={locale} onClose={() => setAiOpen(false)} />}
       <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} locale={locale} />
 
       <Dialog open={Boolean(dayAttendanceDraft)} onOpenChange={(open) => { if (!open && !busy) setDayAttendanceDraft(null); }}>
@@ -1083,7 +1130,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       <PlannerEditor trip={trip} locale={locale} editor={editor} selectedDayId={selectedDayId} canEdit={canEdit} onClose={() => setEditor(null)} onSaved={refreshAfterSave} />
 
       {datesOpen && <TripDatesDialog tripId={trip.id} days={trip.days} locale={locale} onClose={() => setDatesOpen(false)} onSaved={(dayId) => {
-        setSelectedDayId(dayId);
+        selectDay(dayId);
         setDatesOpen(false);
         router.refresh();
       }} />}

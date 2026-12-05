@@ -1110,6 +1110,8 @@
     },
     "serverErrors": {
       "exact": {
+        "Adjust the room dates before changing this stay.": "Adjust the room dates before changing this stay.",
+        "Keep room costs linked to their stay and choose their shares directly.": "Keep room costs linked to their stay and choose their shares directly.",
         "Sign in to make changes.": "Sign in to make changes.",
         "Sign in with an account that can edit trips.": "Sign in with an account that can edit trips.",
         "This trip is view only.": "This trip is view only.",

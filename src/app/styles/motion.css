@@ -1,0 +1,127 @@
+:root {
+  --motion-fast: 140ms;
+  --motion-standard: 180ms;
+  --motion-enter: 200ms;
+  --motion-ease: cubic-bezier(.2, .75, .25, 1);
+}
+
+:where([data-slot="button"], [data-slot="select-trigger"], .planner-tab, .day-tab, .navigation-link) {
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease);
+}
+
+:where(input, textarea, .planner-input, .planner-textarea) {
+  transition: border-color var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
+}
+
+[data-slot="select-trigger"] > svg {
+  transition: transform var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+}
+
+[data-slot="select-trigger"][data-state="open"] > svg { transform: rotate(180deg); }
+
+:is([data-slot="select-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"])[data-state="open"] {
+  animation: motion-menu-in var(--motion-standard) var(--motion-ease) both;
+}
+
+[data-slot="dialog-overlay"][data-state="open"] {
+  animation: motion-overlay-in 160ms ease-out both;
+}
+
+[data-slot="dialog-content"][data-state="open"] {
+  animation: motion-dialog-in var(--motion-enter) var(--motion-ease) both;
+}
+
+.app-dialog[data-placement="editor"][data-state="open"] { animation-name: motion-dialog-editor-in; }
+.app-dialog[data-placement="bottom"][data-state="open"] { animation-name: motion-dialog-sheet-in; }
+
+/* Dismiss overlays at once so a second open surface does not show through an exit. */
+[data-slot="dialog-overlay"][data-state="closed"],
+[data-slot="dialog-content"][data-state="closed"],
+:is([data-slot="select-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"])[data-state="closed"] {
+  animation: none !important;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(route-content) {
+  animation: none;
+}
+
+::view-transition-group(planner-sections) {
+  animation: none;
+}
+
+::view-transition-old(.route-content-exit) {
+  animation: motion-route-out 110ms ease-in both;
+}
+
+::view-transition-new(.route-content-enter) {
+  animation: motion-route-in var(--motion-enter) var(--motion-ease) both;
+}
+
+::view-transition-old(.planner-panel-update) {
+  animation: motion-panel-out 100ms ease-in both;
+}
+
+::view-transition-new(.planner-panel-update) {
+  animation: motion-panel-in var(--motion-standard) var(--motion-ease) both;
+}
+
+@keyframes motion-menu-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes motion-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-dialog-in {
+  from { opacity: 0; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes motion-dialog-editor-in {
+  from { opacity: 0; translate: 10px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes motion-dialog-sheet-in {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes motion-panel-in {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-panel-out {
+  from { opacity: 1; }
+  to { opacity: .7; }
+}
+
+@keyframes motion-route-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes motion-route-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

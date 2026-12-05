@@ -10,6 +10,7 @@
 @import "./styles/loading.css";
 @import "./styles/document.css";
 @import "./styles/toast.css";
+@import "./styles/motion.css";
 
 :root {
   color-scheme: light;

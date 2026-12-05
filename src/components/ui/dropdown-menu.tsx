@@ -25,7 +25,8 @@ function OverflowMenuTrigger({ label, className, ref }: {
 function DropdownMenuContent({ className, ...props }: ComponentProps<typeof Menu.Content>) {
   return <Menu.Portal>
     <Menu.Content sideOffset={6} collisionPadding={12} align="end"
-      className={cn("z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 max-w-[var(--radix-dropdown-menu-content-available-width)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
+      data-slot="dropdown-menu-content"
+      className={cn("motion-menu-content z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 max-w-[var(--radix-dropdown-menu-content-available-width)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
       {...props} />
   </Menu.Portal>;
 }

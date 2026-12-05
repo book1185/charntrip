@@ -7,7 +7,7 @@ import { WorkspaceList } from "@/components/workspace-list";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getLocale } from "@/lib/locale";
-import { Eye, Map, ShieldCheck, UsersRound } from "lucide-react";
+import { ChevronDown, Eye, Map, ShieldCheck, UsersRound } from "lucide-react";
 import { ToastOnMount } from "@/components/ui/toast";
 
 export const instant = false;
@@ -51,21 +51,24 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     <span className="user-avatar" aria-hidden="true">{initials || "?"}</span>
                     <span className="user-identity-copy"><strong>{user.name}</strong><span>{user.email}</span></span>
                   </div>
-                  {account.role === "SUPERADMIN" ? <form className="role-form" action={changeRole}>
-                    <input type="hidden" name="id" value={user.id} />
-                    <label htmlFor={`role-${user.id}`}>{translate(thai, "workspaceUsers", "workspaceRole")}</label>
-                    <Select name="role" defaultValue={user.role} required>
-                      <SelectTrigger id={`role-${user.id}`} aria-label={translate(thai, "workspaceUsers", "roleForUseremail", { "userEmail": user.email })}><SelectValue /></SelectTrigger>
-                      <SelectContent>{roleIds.map((role) => <SelectItem key={role} value={role}>{roles[role]}</SelectItem>)}</SelectContent>
-                    </Select>
-                    <Button type="submit" variant="outline" className="role-save">{translate(thai, "workspaceUsers", "saveChanges")}</Button>
-                  </form> : <span className="role-label">{roles[user.role]}</span>}
+                  {account.role === "SUPERADMIN" ? <details className="task-options role-options">
+                    <summary>{roles[user.role]}<ChevronDown size={16} aria-hidden="true" /></summary>
+                    <form className="role-form" action={changeRole}>
+                      <input type="hidden" name="id" value={user.id} />
+                      <label htmlFor={`role-${user.id}`}>{translate(thai, "workspaceUsers", "workspaceRole")}</label>
+                      <Select name="role" defaultValue={user.role} required>
+                        <SelectTrigger id={`role-${user.id}`} aria-label={translate(thai, "workspaceUsers", "roleForUseremail", { userEmail: user.email })}><SelectValue /></SelectTrigger>
+                        <SelectContent>{roleIds.map((role) => <SelectItem key={role} value={role}>{roles[role]}</SelectItem>)}</SelectContent>
+                      </Select>
+                      <Button type="submit" variant="outline" className="role-save">{translate(thai, "workspaceUsers", "saveChanges")}</Button>
+                    </form>
+                  </details> : <span className="role-label">{roles[user.role]}</span>}
                 </div> };
               })} />
           </section>
-          <aside className="role-guide" aria-labelledby="role-guide-title">
+          <details className="role-guide task-options">
+            <summary>{translate(thai, "workspaceUsers", "accessLevels")}<ChevronDown size={16} aria-hidden="true" /></summary>
             <div className="role-guide-heading">
-              <h2 id="role-guide-title">{translate(thai, "workspaceUsers", "accessLevels")}</h2>
               <p>{translate(thai, "workspaceUsers", "whatEachRoleCanDo")}</p>
             </div>
             <ul className="role-explanation">
@@ -74,7 +77,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <span className="role-explanation-copy"><strong>{roles[key as keyof typeof roles]}</strong><span>{detail}</span></span>
               </li>)}
             </ul>
-          </aside>
+          </details>
         </div>
       </main>
   );

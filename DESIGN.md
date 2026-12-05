@@ -45,6 +45,8 @@ Use the shared layout and type tokens for cross-route alignment: `--content-wide
 
 ## Layout and interaction
 
+Show the choices needed for the current task first. Use the trip’s saved defaults for routine entries, and show those defaults where they affect a result. Put optional fields behind a short, specific label such as “Cover and currency” or “What to include.” Keep existing values and validation visible when the disclosure is opened. On list screens, show saved information first and reveal editing controls for the record the person chooses.
+
 - Use the shared header on entry screens and workspaces. Keep trip and admin destinations together, and group language and sign-out under the account avatar. On smaller screens, include workspace destinations in the account menu.
 - Use the same recent-trip rows in the planner sidebar and the Switch trip sheet, with the current trip highlighted. Keep trip creation with trip navigation. Preserve the state of Itinerary, Travelers, Bookings and Budget when switching views.
 - On phones with enough vertical space, put the four labeled planner tabs at the bottom. Keep the tabs in the page when the viewport is short. Reserve space for the bar and use scroll padding so content and focused controls stay above it. Restore the reader’s place when returning to a section.

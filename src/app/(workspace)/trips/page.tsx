@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import { translate } from "@/lib/messages";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, Clock, MapPin, Plus, Share2, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, MapPin, Plus, Share2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/action-dialog";
 import { WorkspaceList } from "@/components/workspace-list";
@@ -13,16 +14,16 @@ import { getLocale, getMessages } from "@/lib/locale";
 import { getPrismaClient } from "@/lib/prisma";
 import { DEFAULT_TRIP_CURRENCY } from "@/lib/currency";
 import { CurrencyPicker } from "@/components/currency-picker";
-import { AiPlannerButton } from "@/app/trips/[tripId]/ai-planner";
 import { TripLibraryOptions } from "@/app/trips/[tripId]/plan-json-editor";
 import { createTrip, shareTrip } from "@/app/trips/actions";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToastOnMount } from "@/components/ui/toast";
+import { TripLibrarySkeleton } from "@/components/route-skeletons";
 
 export const instant = false;
 
-export default async function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
+async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
   const user = await getCurrentAccount();
   if (!user) redirect("/login");
   const { error, new: newTrip } = await searchParams;
@@ -58,7 +59,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             <h1>{canCreate ? t.myTrips : t.sharedTrips}</h1>
             {!trips.length && <p>{canCreate ? t.tripsIntro : copy.openATripSomeoneHasSharedWithYou}</p>}
           </div>
-          {canCreate && <div className="trip-library-actions"><AiPlannerButton locale={locale} variant="secondary" className="trip-library-ai-trigger" /><ActionDialog
+          {canCreate && <div className="trip-library-actions"><ActionDialog
             key={newTrip ?? "list"}
             initialOpen={newTrip === "1"}
             trigger={<Button className="new-trip-trigger"><Plus aria-hidden="true" /> {t.newTrip}</Button>}
@@ -75,12 +76,17 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                 <label className="app-field"><span>{translate(locale === "th", "workspaceTrips", "startDate")} <small>{translate(locale === "th", "workspaceTrips", "optional")}</small></span><Input name="startsOn" type="date" /></label>
                 <label className="app-field"><span>{translate(locale === "th", "workspaceTrips", "endDate")} <small>{translate(locale === "th", "workspaceTrips", "optional")}</small></span><Input name="endsOn" type="date" /></label>
               </div>
-              <label className="app-field"><span>{translate(locale === "th", "workspaceTrips", "coverImageUrl")} <small>{translate(locale === "th", "workspaceTrips", "optional")}</small></span><Input name="coverImageUrl" type="url" placeholder="https://…" maxLength={1000} /></label>
-              <div className="app-field">
-                <label htmlFor="new-trip-currency">{translate(locale === "th", "workspaceTrips", "defaultCurrency")}</label>
-                <CurrencyPicker id="new-trip-currency" defaultValue={locale === "th" ? "THB" : DEFAULT_TRIP_CURRENCY} locale={locale} aria-describedby="new-trip-currency-hint" />
-                <small id="new-trip-currency-hint">{translate(locale === "th", "workspaceTrips", "forNewCostsEachCostCanUseAnotherCurrency")}</small>
-              </div>
+              <details className="task-options">
+                <summary>{locale === "th" ? "รูปปกและสกุลเงิน" : "Cover and currency"}<ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-options-body">
+                  <label className="app-field"><span>{translate(locale === "th", "workspaceTrips", "coverImageUrl")} <small>{translate(locale === "th", "workspaceTrips", "optional")}</small></span><Input name="coverImageUrl" type="url" placeholder="https://…" maxLength={1000} /></label>
+                  <div className="app-field">
+                    <label htmlFor="new-trip-currency">{translate(locale === "th", "workspaceTrips", "defaultCurrency")}</label>
+                    <CurrencyPicker id="new-trip-currency" defaultValue={locale === "th" ? "THB" : DEFAULT_TRIP_CURRENCY} locale={locale} aria-describedby="new-trip-currency-hint" />
+                    <small id="new-trip-currency-hint">{translate(locale === "th", "workspaceTrips", "forNewCostsEachCostCanUseAnotherCurrency")}</small>
+                  </div>
+                </div>
+              </details>
             </div>
           </ActionDialog><TripLibraryOptions
             label={translate(locale === "th", "workspaceTrips", "importJson")}
@@ -146,4 +152,8 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         </div>}
       </main>
   );
+}
+
+export default function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
+  return <Suspense fallback={<TripLibrarySkeleton />}><TripsLibrary searchParams={searchParams} /></Suspense>;
 }

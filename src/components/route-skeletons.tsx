@@ -69,7 +69,14 @@ export function AuthSkeleton() {
           <div className="loading-auth-planner-header"><Skeleton className="loading-auth-planner-title" /><Skeleton className="loading-auth-planner-meta" /></div>
           <div className="loading-auth-planner-tabs">{[0, 1, 2, 3].map((tab) => <Skeleton className="loading-auth-planner-tab" key={tab} />)}</div>
           <Skeleton className="loading-auth-planner-day" />
-          <div className="loading-auth-planner-timeline">{[0, 1, 2].map((row) => <div className="loading-auth-planner-entry" key={row}><Skeleton className="loading-auth-planner-icon" /><Skeleton className="loading-auth-planner-time" /><Skeleton className="loading-auth-planner-stop" /><Skeleton className="loading-auth-planner-category" /></div>)}</div>
+          <div className="loading-auth-planner-timeline">
+            <div className="loading-auth-planner-entry"><Skeleton className="loading-auth-planner-icon" /><Skeleton className="loading-auth-planner-time" /><Skeleton className="loading-auth-planner-stop" /><Skeleton className="loading-auth-planner-category" /></div>
+            <Skeleton className="loading-auth-planner-split" />
+            <div className="loading-auth-planner-rooms">
+              <Skeleton className="loading-auth-planner-category" />
+              {[0, 1, 2].map((room) => <Skeleton className="loading-auth-planner-room" key={room} />)}
+            </div>
+          </div>
         </div>
       </div>
       <div className="loading-auth-features">

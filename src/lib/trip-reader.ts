@@ -30,6 +30,7 @@ export async function loadPlannerTrip(where: Prisma.TripWhereInput) {
           participants: { include: { traveler: { select: { id: true } } } },
           links: { orderBy: { position: "asc" } },
           days: { select: { dayId: true } },
+          rooms: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { occupants: { select: { travelerId: true } } } },
         },
       },
       moneyEntries: {
@@ -136,6 +137,14 @@ export async function loadPlannerTrip(where: Prisma.TripWhereInput) {
       links: booking.links.map((link) => ({ id: link.id, label: link.label, url: link.url, position: link.position })),
       attachments: ownerAttachments("BOOKING", booking.id),
       dayIds: booking.days.map((entry) => entry.dayId),
+      rooms: booking.rooms.map((room) => ({
+        id: room.id,
+        title: room.title,
+        startDate: dateKey(room.startDate),
+        endDate: dateKey(room.endDate),
+        costId: room.costId,
+        travelerIds: room.occupants.map(({ travelerId }) => travelerId),
+      })),
     })),
     moneyEntries: trip.moneyEntries.map((entry) => ({
       id: entry.id,

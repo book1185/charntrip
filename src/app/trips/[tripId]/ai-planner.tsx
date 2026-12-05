@@ -166,11 +166,11 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
             <textarea rows={3} maxLength={5000} value={details.wishes} onChange={e => setDetails({ ...details, wishes: e.target.value })}
               placeholder={refine ? translate(locale, "aiPlanner", "startLaterEachMorningAndGroupNearbyStops") : translate(locale, "aiPlanner", "kyotoFor3DaysByTrainWithPlentyOfTimeForCafS")} />
           </label>
-          <div className="ai-plan-ideas" aria-label={translate(locale, "aiPlanner", "ideasToAdd")}>
-            {suggestions.map(idea => <Button key={idea} variant="outline" disabled={details.wishes.split("\n").includes(idea)} onClick={() => setDetails(previous => ({ ...previous, wishes: [previous.wishes.trim(), idea].filter(Boolean).join("\n").slice(0, 5000) }))}>{idea}</Button>)}
-          </div>
           <details className="ai-plan-disclosure">
             <summary><ChevronDown className="ai-plan-chevron" size={16} aria-hidden="true" />{translate(locale, "aiPlanner", "planningPreferences")}</summary>
+            <div className="ai-plan-ideas" aria-label={translate(locale, "aiPlanner", "ideasToAdd")}>
+              {suggestions.map(idea => <Button key={idea} variant="outline" disabled={details.wishes.split("\n").includes(idea)} onClick={() => setDetails(previous => ({ ...previous, wishes: [previous.wishes.trim(), idea].filter(Boolean).join("\n").slice(0, 5000) }))}>{idea}</Button>)}
+            </div>
             <div className="ai-plan-option-fields">
               <div className="app-field"><label htmlFor="ai-pace">{translate(locale, "aiPlanner", "travelPace")}</label><Select value={details.pace} onValueChange={pace => setDetails({ ...details, pace })}><SelectTrigger id="ai-pace"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="relaxed">{translate(locale, "aiPlanner", "relaxed")}</SelectItem><SelectItem value="balanced">{translate(locale, "aiPlanner", "balanced")}</SelectItem><SelectItem value="packed">{translate(locale, "aiPlanner", "packed")}</SelectItem></SelectContent></Select></div>
               {trip && !refine && <label className="ai-plan-context"><Checkbox checked={includeStops} onCheckedChange={v => setIncludeStops(v === true)} /><span>{translate(locale, "aiPlanner", "includeCurrentStopsToAvoidRepeats")}</span></label>}

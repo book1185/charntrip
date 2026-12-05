@@ -231,6 +231,7 @@ model Traveler {
   attendances    DayAttendance[]
   itemSelections ItemTraveler[]
   bookings       BookingTraveler[]
+  rooms          BookingRoomTraveler[]
   moneyShares    MoneyEntryShare[]
   moneyPaid      MoneyEntry[]        @relation("MoneyEntryPayer")
   moneyPayments  MoneyEntryPayment[] @relation("MoneyEntryPaymentPayer")
@@ -327,6 +328,7 @@ model Booking {
   trip           Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
   days           BookingDay[]
   participants   BookingTraveler[]
+  rooms          BookingRoom[]
   moneyEntries   MoneyEntry[]
   links          BookingLink[]
   transportStops ItineraryItem[]   @relation("TransportUsage")
@@ -334,6 +336,31 @@ model Booking {
   updatedAt      DateTime          @updatedAt
 
   @@index([tripId, status, startDate])
+}
+
+model BookingRoom {
+  id           String                @id @default(cuid())
+  bookingId    String
+  title        String
+  startDate    DateTime?             @db.Date
+  endDate      DateTime?             @db.Date
+  costId       String?               @unique
+  createdAt    DateTime              @default(now())
+  booking      Booking               @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  cost         MoneyEntry?           @relation(fields: [costId], references: [id], onDelete: SetNull)
+  occupants    BookingRoomTraveler[]
+
+  @@index([bookingId])
+}
+
+model BookingRoomTraveler {
+  roomId     String
+  travelerId String
+  room       BookingRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  traveler   Traveler    @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, travelerId])
+  @@index([travelerId])
 }
 
 model BookingDay {
@@ -369,6 +396,7 @@ model BookingLink {
 }
 
 model MoneyEntry {
+  room           BookingRoom?
   id             String              @id @default(cuid())
   tripId         String
   dayId          String?

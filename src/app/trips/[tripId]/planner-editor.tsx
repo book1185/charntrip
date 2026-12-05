@@ -320,6 +320,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
     }
   }
 
+  const isRoomCost = editor?.kind === "money" && Boolean(editor.entry && trip.bookings.some((booking) =>
+    booking.rooms?.some(({ costId }) => costId === editor.entry?.id)));
   const costMethod = costScope === "SHARED" ? followsContext ? "FOLLOW" : splitMode : costScope;
   const preferredCurrencies = [trip.currency, ...trip.moneyEntries.map(({ currency }) => currency)];
   function changeCostMethod(method: string) {
@@ -645,14 +647,16 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
         </form>}
 
         {editor?.kind === "traveler" && <form id={formId} className="planner-form" onSubmit={submitTraveler}>
-          <div className="form-row traveler-contact-fields">
-            <Field label={translate(locale, "plannerEditor", "travelerName")} error={fieldErrors.name}><FieldInput name="name" required maxLength={80} defaultValue={editor.traveler?.name ?? ""} placeholder={translate(locale, "plannerEditor", "alexMorgan")} disabled={!canEdit} /></Field>
+          <Field label={translate(locale, "plannerEditor", "travelerName")} error={fieldErrors.name}><FieldInput name="name" required maxLength={80} defaultValue={editor.traveler?.name ?? ""} placeholder={translate(locale, "plannerEditor", "alexMorgan")} disabled={!canEdit} /></Field>
+          <EditorSection title={thai ? "อีเมลและวันเดินทาง" : "Email and trip days"} icon={Users}
+            caption={!editor.traveler && (editor.dayId ?? selectedDayId) ? (thai ? "เพิ่มในวันที่เลือก" : "Added to the selected day") : undefined}
+            open={Boolean(fieldErrors.email) || undefined}>
             <Field label={translate(locale, "plannerEditor", "emailOptional")} error={fieldErrors.email}><FieldInput name="email" type="email" maxLength={254} defaultValue={editor.traveler?.email ?? ""} placeholder={translate(locale, "plannerEditor", "emailExample")} disabled={!canEdit} /></Field>
-          </div>
-          <TravelerDays key={editor.traveler?.id ?? editor.dayId ?? "new"} days={trip.days} locale={locale}
-            initialDayIds={trip.days.filter((day) => editor.traveler
-              ? day.travelerIds.includes(editor.traveler.id)
-              : day.id === (editor.dayId ?? selectedDayId)).map(({ id }) => id)} disabled={!canEdit || pending} />
+            <TravelerDays key={editor.traveler?.id ?? editor.dayId ?? "new"} days={trip.days} locale={locale}
+              initialDayIds={trip.days.filter((day) => editor.traveler
+                ? day.travelerIds.includes(editor.traveler.id)
+                : day.id === (editor.dayId ?? selectedDayId)).map(({ id }) => id)} disabled={!canEdit || pending} />
+          </EditorSection>
         </form>}
 
         {editor?.kind === "item" && <form id={formId} className="planner-form" onSubmit={submitItem}>
@@ -691,6 +695,23 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
                 </div>
               </EditorSection>
             </EditorSection>
+            <EditorSection title={translate(locale, "plannerEditor", "travelers")} icon={Users} caption={stopAttendanceMode === "SELECTED" ? translate(locale, "plannerEditor", "oneSelectedCount", { count: stopTravelerIds.length }) : (thai ? "ทุกคนในวันนี้" : "Everyone on this day")} open={stopAttendanceMode === "SELECTED" || undefined}>
+              <input type="hidden" name="attendanceMode" value={stopAttendanceMode} />
+              <label className="check-row">
+                <Checkbox checked={stopAttendanceMode === "SELECTED"} disabled={!canEdit}
+                  onCheckedChange={(checked) => setStopAttendanceMode(checked === true ? "SELECTED" : "FOLLOW_DAY")} />
+                <span>{thai ? "เลือกเฉพาะบางคน" : "Only some travelers are joining"}</span>
+              </label>
+              {stopAttendanceMode === "SELECTED" && <div className="stop-attendance-list">
+                {trip.travelers.map(({ id, name }) => <label className="check-row" key={id}>
+                  <Checkbox name="travelerIds" value={id} checked={stopTravelerIds.includes(id)} disabled={!canEdit}
+                    onCheckedChange={(checked) => setStopTravelerIds((ids) => checked === true ? [...ids, id] : ids.filter((candidate) => candidate !== id))} />
+                  <span>{name}</span>
+                </label>)}
+                {trip.travelers.length === 0 && <p className="field-hint">{translate(locale, "plannerEditor", "addTravelersFirst")}</p>}
+                {trip.travelers.length > 1 && <Button type="button" variant="ghost" className="stop-attendance-select-all" disabled={!canEdit} onClick={() => setStopTravelerIds(trip.travelers.map(({ id }) => id))}>{translate(locale, "plannerEditor", "selectAllTravelers")}</Button>}
+              </div>}
+            </EditorSection>
             <EditorSection title={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationBooking") : translate(locale, "plannerEditor", "placeMap")} icon={MapPin}
               open={Boolean(fieldErrors.googleMapsUrl || fieldErrors.transportBookingId) || undefined}
               caption={editor.item?.location ?? undefined}>
@@ -713,21 +734,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               {fieldErrors.attachments && <small className="field-error" role="alert">{fieldErrors.attachments}</small>}
               <Field label={translate(locale, "plannerEditor", "links")} error={fieldErrors.links}><textarea className="planner-textarea" name="links" rows={2} defaultValue={linkText(editor.item?.links ?? [])} placeholder={translate(thai, "plannerEditor", "ticketsHttpsMapHttps")} disabled={!canEdit} /></Field>
             </EditorSection>
-            <EditorSection title={translate(locale, "plannerEditor", "travelers")} icon={Users} caption={stopAttendanceMode === "SELECTED" ? translate(locale, "plannerEditor", "oneSelectedCount", { count: stopTravelerIds.length }) : undefined}>
-              <Field label={translate(locale, "plannerEditor", "whoSJoining")}><FieldSelect locale={locale} name="attendanceMode" value={stopAttendanceMode} onValueChange={setStopAttendanceMode} disabled={!canEdit}>
-                <SelectItem value="FOLLOW_DAY">{translate(locale, "plannerEditor", "sameAsTheDay")}</SelectItem>
-                <SelectItem value="SELECTED">{translate(locale, "plannerEditor", "chooseTravelers")}</SelectItem>
-              </FieldSelect></Field>
-              {stopAttendanceMode === "SELECTED" && <div className="stop-attendance-list">
-                {trip.travelers.map(({ id, name }) => <label className="check-row" key={id}>
-                  <Checkbox name="travelerIds" value={id} checked={stopTravelerIds.includes(id)} disabled={!canEdit}
-                    onCheckedChange={(checked) => setStopTravelerIds((ids) => checked === true ? [...ids, id] : ids.filter((candidate) => candidate !== id))} />
-                  <span>{name}</span>
-                </label>)}
-                {trip.travelers.length === 0 && <p className="field-hint">{translate(locale, "plannerEditor", "addTravelersFirst")}</p>}
-                {trip.travelers.length > 1 && <Button type="button" variant="ghost" className="stop-attendance-select-all" disabled={!canEdit} onClick={() => setStopTravelerIds(trip.travelers.map(({ id }) => id))}>{translate(locale, "plannerEditor", "selectAllTravelers")}</Button>}
-              </div>}
-            </EditorSection>
             <EditorSection title={translate(locale, "plannerEditor", "icon")} icon={Palette} open={Boolean(fieldErrors.icon) || undefined}>
               <Field label={translate(locale, "plannerEditor", "icon")} error={fieldErrors.icon}><FieldSelect locale={locale} name="icon" contentClassName="booking-icon-menu" value={stopIcon} onValueChange={(value) => setStopIcon(value as BookingIcon | "DEFAULT")} disabled={!canEdit}>
                 <SelectItem value="DEFAULT">{translate(locale, "plannerEditor", "categoryDefault")}</SelectItem>
@@ -748,6 +754,15 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             <Field label={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "returnDate") : bookingKind === "PASS" ? translate(locale, "plannerEditor", "validThrough") : translate(locale, "plannerEditor", "checkoutDate")} error={fieldErrors.endDate}><FieldInput name="endDate" type="date" required defaultValue={editor.booking?.endDate ?? trip.days.find((day) => day.id === selectedDayId)?.date ?? ""} disabled={!canEdit} /></Field>
           </div>
           <div className="planner-editor-sections">
+            {trip.travelers.length > 0 && <EditorSection title={translate(locale === "th", "plannerEditor", "travelers")} icon={Users}>
+              <div className="editor-check-list">
+                {trip.travelers.map((traveler) => <label className="check-row" key={traveler.id}>
+                  <input type="checkbox" name="travelerIds" value={traveler.id} defaultChecked={editor.booking?.travelerIds.includes(traveler.id) ?? false} disabled={!canEdit} />
+                  <span>{traveler.name}</span>
+                </label>)}
+                {canEdit && trip.travelers.length > 1 && <Button variant="ghost" className="text-action" type="button" onClick={(event) => event.currentTarget.closest("form")?.querySelectorAll<HTMLInputElement>('input[name="travelerIds"]').forEach((input) => { input.checked = true; })}>{translate(locale === "th", "plannerEditor", "selectAllTravelers")}</Button>}
+              </div>
+            </EditorSection>}
             {bookingKind !== "PASS" && <EditorSection title={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "timesRentalDays") : translate(locale, "plannerEditor", "checkInCheckoutTimes")} icon={Clock}
               open={Boolean(editor.booking?.startTime || editor.booking?.endTime || editor.booking?.billableDays || fieldErrors.billableDays) || undefined}>
               <div className="form-row">
@@ -770,15 +785,6 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               {fieldErrors.attachments && <small className="field-error" role="alert">{fieldErrors.attachments}</small>}
               <Field label={translate(locale, "plannerEditor", "confirmationAndDocumentLinks")} error={fieldErrors.links}><textarea className="planner-textarea" name="links" rows={3} defaultValue={linkText(editor.booking?.links ?? [])} placeholder={translate(thai, "plannerEditor", "confirmationHttpsDocumentHttps")} disabled={!canEdit} /></Field>
             </EditorSection>
-            {trip.travelers.length > 0 && <EditorSection title={translate(locale === "th", "plannerEditor", "travelers")} icon={Users}>
-              <div className="editor-check-list">
-                {trip.travelers.map((traveler) => <label className="check-row" key={traveler.id}>
-                  <input type="checkbox" name="travelerIds" value={traveler.id} defaultChecked={editor.booking?.travelerIds.includes(traveler.id) ?? false} disabled={!canEdit} />
-                  <span>{traveler.name}</span>
-                </label>)}
-                {canEdit && trip.travelers.length > 1 && <Button variant="ghost" className="text-action" type="button" onClick={(event) => event.currentTarget.closest("form")?.querySelectorAll<HTMLInputElement>('input[name="travelerIds"]').forEach((input) => { input.checked = true; })}>{translate(locale === "th", "plannerEditor", "selectAllTravelers")}</Button>}
-              </div>
-            </EditorSection>}
             <EditorSection title={translate(locale, "plannerEditor", "icon")} icon={Palette}>
               <Field label={translate(locale, "plannerEditor", "icon")}><FieldSelect locale={locale} name="icon" contentClassName="booking-icon-menu" value={bookingIcon} onValueChange={(value) => setBookingIcon(value as BookingIcon)} disabled={!canEdit}>
                   {bookingIconGroups.map((group) => <SelectGroup key={group.id}>
@@ -804,42 +810,46 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           </div>
           {editor.entry && costCurrency !== editor.entry.currency && (editor.entry.payments.length > 0 || editor.entry.shares.length > 0 || editor.entry.paymentStatus !== "UNPAID") &&
             <p className="field-hint">{translate(locale, "plannerEditor", "amountsUseCurrency", { currency: costCurrency })}</p>}
-          <div className="planner-field">
-            <label htmlFor={costMethodId}>{translate(locale, "plannerEditor", "splitMethod")}</label>
-            <Select value={costMethod} onValueChange={changeCostMethod} disabled={!canEdit || pending}>
-              <SelectTrigger id={costMethodId}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {costMethodValues.filter((method) => method !== "FOLLOW" || moneyContext !== "trip").map((method) =>
-                  <SelectItem key={method} value={method}>{optionLabels.costMethods[method]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {costMethod === "FOLLOW" && <p className="field-hint">{translate(locale, "plannerEditor", "updatesWithLinkedTravelers")}</p>}
-          </div>
-          {costScope === "PERSONAL" && <div className="planner-field">
-            <label htmlFor={`${costMethodId}-person`}>{translate(locale, "plannerEditor", "traveler")}</label>
-            <Select value={personalTravelerId} onValueChange={setPersonalTravelerId} disabled={!canEdit}>
-              <SelectTrigger id={`${costMethodId}-person`}><SelectValue placeholder={translate(locale, "plannerEditor", "chooseATraveler")} /></SelectTrigger>
-              <SelectContent>{trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>}
-          {["EQUAL", "FIXED", "CUSTOM"].includes(costMethod) && <fieldset className="editor-check-list">
-            <legend className="text-sm font-medium">{translate(locale, "plannerEditor", "travelers")}</legend>
-            {trip.travelers.map(({ id, name }) => <div className="cost-share-check" key={id}>
-              <label className="check-row">
-                <Checkbox checked={costTravelerIds.includes(id)} disabled={!canEdit} onCheckedChange={(checked) =>
-                  setCostTravelerIds((ids) => checked === true ? [...ids, id] : ids.filter((candidate) => candidate !== id))} />
-                <span>{name}</span>
-              </label>
-              {costMethod === "CUSTOM" && <input className="share-input" type="number" min="0" step="0.01" value={costShares[id] ?? ""}
-                onChange={(event) => setCostShares({ ...costShares, [id]: event.target.value })}
-                placeholder="0.00" aria-label={translate(locale, "plannerEditor", "shareForPerson", { name })} disabled={!canEdit || !costTravelerIds.includes(id)} />}
-            </div>)}
-            {!trip.travelers.length && <p className="field-hint">{translate(locale, "plannerEditor", "addTravelersOrChooseTripTotal")}</p>}
-            {trip.travelers.length > 1 && <Button type="button" variant="ghost" disabled={!canEdit} onClick={() =>
-              setCostTravelerIds(costTravelerIds.length === trip.travelers.length ? [] : trip.travelers.map(({ id }) => id))
-            }>{costTravelerIds.length === trip.travelers.length ? translate(locale, "plannerEditor", "clearSelection") : translate(locale, "plannerEditor", "selectAll")}</Button>}
-          </fieldset>}
-          {fieldErrors.shares && <small className="field-error" role="alert">{fieldErrors.shares}</small>}
+          <EditorSection title={translate(locale, "plannerEditor", "splitMethod")} icon={Users}
+            caption={optionLabels.costMethods[costMethod as keyof typeof optionLabels.costMethods]}
+            open={Boolean(fieldErrors.shares || fieldErrors.unitPrice) || undefined}>
+            <div className="planner-field">
+              <label htmlFor={costMethodId}>{translate(locale, "plannerEditor", "splitMethod")}</label>
+              <Select value={costMethod} onValueChange={changeCostMethod} disabled={!canEdit || pending}>
+                <SelectTrigger id={costMethodId}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {costMethodValues.filter((method) => method !== "FOLLOW" || (!isRoomCost && moneyContext !== "trip")).map((method) =>
+                    <SelectItem key={method} value={method}>{optionLabels.costMethods[method]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {costMethod === "FOLLOW" && <p className="field-hint">{translate(locale, "plannerEditor", "updatesWithLinkedTravelers")}</p>}
+            </div>
+            {costScope === "PERSONAL" && <div className="planner-field">
+              <label htmlFor={`${costMethodId}-person`}>{translate(locale, "plannerEditor", "traveler")}</label>
+              <Select value={personalTravelerId} onValueChange={setPersonalTravelerId} disabled={!canEdit}>
+                <SelectTrigger id={`${costMethodId}-person`}><SelectValue placeholder={translate(locale, "plannerEditor", "chooseATraveler")} /></SelectTrigger>
+                <SelectContent>{trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>}
+            {["EQUAL", "FIXED", "CUSTOM"].includes(costMethod) && <fieldset className="editor-check-list">
+              <legend className="text-sm font-medium">{translate(locale, "plannerEditor", "travelers")}</legend>
+              {trip.travelers.map(({ id, name }) => <div className="cost-share-check" key={id}>
+                <label className="check-row">
+                  <Checkbox checked={costTravelerIds.includes(id)} disabled={!canEdit} onCheckedChange={(checked) =>
+                    setCostTravelerIds((ids) => checked === true ? [...ids, id] : ids.filter((candidate) => candidate !== id))} />
+                  <span>{name}</span>
+                </label>
+                {costMethod === "CUSTOM" && <input className="share-input" type="number" min="0" step="0.01" value={costShares[id] ?? ""}
+                  onChange={(event) => setCostShares({ ...costShares, [id]: event.target.value })}
+                  placeholder="0.00" aria-label={translate(locale, "plannerEditor", "shareForPerson", { name })} disabled={!canEdit || !costTravelerIds.includes(id)} />}
+              </div>)}
+              {!trip.travelers.length && <p className="field-hint">{translate(locale, "plannerEditor", "addTravelersOrChooseTripTotal")}</p>}
+              {trip.travelers.length > 1 && <Button type="button" variant="ghost" disabled={!canEdit} onClick={() =>
+                setCostTravelerIds(costTravelerIds.length === trip.travelers.length ? [] : trip.travelers.map(({ id }) => id))
+              }>{costTravelerIds.length === trip.travelers.length ? translate(locale, "plannerEditor", "clearSelection") : translate(locale, "plannerEditor", "selectAll")}</Button>}
+            </fieldset>}
+            {fieldErrors.shares && <small className="field-error" role="alert">{fieldErrors.shares}</small>}
+          </EditorSection>
           <div className="planner-editor-sections">
             <EditorSection title={translate(locale, "plannerEditor", "costDetails")} icon={Link2} open={Boolean(fieldErrors.context) || undefined}
               caption={costStage === "ESTIMATE" ? translate(locale, "plannerEditor", "estimate") : undefined}>
@@ -849,7 +859,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               </label>
               <div className="form-row">
                 <Field label={translate(locale, "plannerEditor", "category")}><FieldSelect locale={locale} name="category" defaultValue={editor.entry?.category ?? "OTHER"} disabled={!canEdit}>{moneyCategoryValues.map((itemValue) => <SelectItem key={itemValue} value={itemValue}>{optionLabels.moneyCategories[itemValue]}</SelectItem>)}</FieldSelect></Field>
-                <Field label={translate(locale, "plannerEditor", "connectedTo")} error={fieldErrors.context}><FieldSelect locale={locale} value={moneyContext} onValueChange={(nextContext) => { setMoneyContext(nextContext); if (nextContext === "trip" && followsContext) changeCostMethod("UNASSIGNED"); }} disabled={!canEdit}>
+                <Field label={translate(locale, "plannerEditor", "connectedTo")} error={fieldErrors.context}><FieldSelect locale={locale} value={moneyContext} onValueChange={(nextContext) => { setMoneyContext(nextContext); if (nextContext === "trip" && followsContext) changeCostMethod("UNASSIGNED"); }} disabled={!canEdit || isRoomCost}>
                   <SelectItem value="trip">{translate(locale, "plannerEditor", "tripWideCost")}</SelectItem>
                   {trip.days.length > 0 && <SelectGroup><SelectLabel>{translate(locale, "plannerEditor", "days")}</SelectLabel>{trip.days.map((day) => <SelectItem key={day.id} value={`day:${day.id}`}>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}{day.title ? ` · ${day.title}` : ""}</SelectItem>)}</SelectGroup>}
                   {trip.bookings.length > 0 && <SelectGroup><SelectLabel>{translate(locale, "plannerEditor", "bookings")}</SelectLabel>{trip.bookings.map((booking) => <SelectItem key={booking.id} value={`booking:${booking.id}`}>{booking.title}</SelectItem>)}</SelectGroup>}

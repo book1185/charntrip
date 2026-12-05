@@ -2,13 +2,14 @@
 
 import { translate } from "@/lib/messages";
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Braces, CircleHelp, Download, FolderOpen } from "lucide-react";
+import { Braces, CircleHelp, Download, FolderOpen, MessageSquareText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, OverflowMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { AiPlanner } from "./ai-planner";
 import { applyTripJson } from "./actions";
 import { exportTripPlan } from "./plan-json";
 import { localizeUserMessage } from "@/lib/localize-message";
@@ -34,15 +35,17 @@ function renderInlineCode(text: string) {
 }
 
 export function TripLibraryOptions({ label, optionsLabel, locale }: { label: string; optionsLabel: string; locale: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"json" | "ai" | null>(null);
   return <>
     <DropdownMenu>
       <OverflowMenuTrigger label={optionsLabel} className="trip-library-overflow-trigger" />
       <DropdownMenuContent aria-label={optionsLabel}>
-        <DropdownMenuItem onSelect={() => setOpen(true)}><Braces aria-hidden="true" />{label}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setOpen("ai")}><MessageSquareText aria-hidden="true" />{translate(locale, "aiPlanner", "planWithAi")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setOpen("json")}><Braces aria-hidden="true" />{label}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    {open && <PlanJsonEditor trip={null} locale={locale} onClose={() => setOpen(false)} />}
+    {open === "json" && <PlanJsonEditor trip={null} locale={locale} onClose={() => setOpen(null)} />}
+    {open === "ai" && <AiPlanner trip={null} locale={locale} onClose={() => setOpen(null)} />}
   </>;
 }
 

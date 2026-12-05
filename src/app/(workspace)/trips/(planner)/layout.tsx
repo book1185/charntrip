@@ -6,6 +6,7 @@ import { getLocale, getMessages } from "@/lib/locale";
 import { getPlannerNavigationTrips } from "@/lib/planner-navigation-data";
 import { TripNavigation } from "@/app/trips/[tripId]/trip-navigation";
 import { TripSwitcher } from "@/app/trips/[tripId]/trip-switcher";
+import { RouteContentTransition } from "@/components/route-content-transition";
 
 export default async function PlannerLayout({ children }: { children: ReactNode }) {
   const [account, locale] = await Promise.all([getCurrentAccount(), getLocale()]);
@@ -41,7 +42,7 @@ export default async function PlannerLayout({ children }: { children: ReactNode 
             <TripNavigation {...navigation} />
           </div>
         </aside>
-        {children}
+        <RouteContentTransition>{children}</RouteContentTransition>
       </div>
     </div>
   );

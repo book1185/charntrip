@@ -1038,3 +1038,55 @@ button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline
 .ai-plan-invitation strong { font-weight: 600; }
 .ai-plan-invitation p { max-width: 48ch; margin: 5px 0 0; font-size: 14px; color: var(--muted-foreground); line-height: 1.5; }
 @media (max-width: 540px) { .ai-plan-invitation { flex-direction: column; align-items: flex-start; } }
+
+.stay-rooms { min-width: 0; border-block-start: 1px solid var(--border); }
+.stay-rooms-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--space-3); }
+.stay-rooms-heading h5 { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); font-weight: 640; }
+.stay-rooms-heading svg, .split-plan summary > svg, .split-plan-meetup > svg { color: var(--primary); flex: none; }
+.stay-rooms-heading > button { color: var(--primary); }
+.stay-room-list { margin: 0; padding: 0; list-style: none; }
+.stay-room-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: var(--space-2); padding-block: var(--space-2) var(--space-3); border-block-start: 1px solid var(--border); }
+.stay-room-copy, .stay-room-price { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
+.stay-room-copy > span, .stay-room-guests, .stay-room-price > span { color: var(--muted-foreground); font-size: 13px; }
+.stay-room-guests { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.stay-room-price { justify-items: end; text-align: end; font-variant-numeric: tabular-nums; }
+.stay-room-row :is(.stay-room-name, .stay-room-price button) { max-width: 100%; min-height: var(--target); height: auto; padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.stay-room-name { justify-self: start; margin-inline-start: -6px; font-weight: 640; }
+.stay-room-price button { margin-inline-end: -6px; color: var(--primary); }
+.stay-room-dates { border-block: 1px solid var(--border); padding-block-end: var(--space-2); }
+.stay-room-dates > summary, .split-plan > summary { min-height: 44px; align-content: center; }
+.stay-room-dates > summary { display: flex; align-items: center; gap: 8px; padding-block: 6px; }
+.stay-room-dates > summary::-webkit-details-marker { display: none; }
+.stay-room-dates > summary > svg { flex: none; color: var(--muted-foreground); }
+.stay-room-dates > summary small { display: block; }
+.stay-room-dates > summary::after { content: "+"; margin-inline-start: auto; }
+.stay-room-dates[open] > summary::after { content: "−"; }
+.stay-room-dates .form-row { margin-block-end: var(--space-2); }
+.stay-room-dates small, .stay-room-guest-picker small { color: var(--muted-foreground); }
+.stay-room-guest-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
+.stay-room-guest-picker legend { font-weight: 620; }
+.stay-room-price-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--space-2); margin-block-start: var(--space-3); }
+.stay-room-price-fields > [data-slot="select-trigger"] { width: 100%; min-height: var(--target); }
+.itinerary-traveler-filter { display: flex; justify-content: end; margin-block: var(--space-3); }
+.itinerary-traveler-filter > button { width: min(100%, 250px); min-height: var(--target); }
+.itinerary-filter-empty { padding-block: var(--space-4); color: var(--muted-foreground); }
+.split-plan { margin-block: var(--space-3); padding-inline: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-subtle); }
+.split-plan > summary { display: flex; align-items: center; gap: var(--space-2); font-weight: 640; }
+.split-plan > summary::-webkit-details-marker { display: none; }
+.split-plan > summary::after { content: "+"; margin-inline-start: auto; color: var(--muted-foreground); }
+.split-plan[open] > summary::after { content: "−"; }
+.split-plan-routes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); padding-block: 0 var(--space-3); }
+.split-plan-route { padding-inline-start: var(--space-3); border-inline-start: 2px solid var(--tone-sage); overflow-wrap: anywhere; }
+.split-plan-route:nth-child(even) { border-color: var(--tone-river); }
+.split-plan-people { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; }
+.split-plan-route ol { display: grid; gap: 4px; margin-block-start: 6px; padding: 0; list-style: none; }
+.split-plan-route li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 14px; }
+.split-plan time { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.split-plan-meetup { display: flex; align-items: center; gap: var(--space-2); padding-block: var(--space-2); border-block-start: 1px solid var(--border); overflow-wrap: anywhere; }
+.split-plan-meetup small, .split-plan-meetup strong { display: block; }
+.split-plan-meetup small { color: var(--muted-foreground); }
+@media (max-width: 540px) {
+  .split-plan-routes { grid-template-columns: minmax(0, 1fr); }
+  .stay-room-row { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); }
+}
+.stay-room-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-subtle); font-variant-numeric: tabular-nums; }

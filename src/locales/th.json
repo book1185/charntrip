@@ -1107,6 +1107,8 @@
     },
     "serverErrors": {
       "exact": {
+        "Adjust the room dates before changing this stay.": "แก้วันที่ของห้องพักก่อนเปลี่ยนช่วงที่จองโรงแรม",
+        "Keep room costs linked to their stay and choose their shares directly.": "เก็บค่าห้องไว้กับการจองโรงแรมและกำหนดส่วนแบ่งโดยตรง",
         "Sign in to make changes.": "เข้าสู่ระบบเพื่อแก้ไข",
         "Sign in with an account that can edit trips.": "เข้าสู่ระบบด้วยบัญชีที่แก้ไขทริปได้",
         "This trip is view only.": "ทริปนี้ดูได้อย่างเดียว",

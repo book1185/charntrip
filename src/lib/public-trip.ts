@@ -20,7 +20,7 @@ export function readerTrip(trip: TripRecord, options: { token?: string; includeC
     ...trip, coverImageUrl: resource(trip.coverImageUrl), attachments: attachments(trip.attachments),
     travelers: trip.travelers.map(row => ({ ...row, email: null })),
     days: trip.days.map(day => ({ ...day, items: day.items.map(item => ({ ...item, imageUrl: resource(item.imageUrl), attachments: attachments(item.attachments) })) })),
-    bookings: trip.bookings.filter(row => row.status === "ACTIVE").map(row => ({ ...row, imageUrl: resource(row.imageUrl), attachments: attachments(row.attachments) })),
+    bookings: trip.bookings.filter(row => row.status === "ACTIVE").map(row => ({ ...row, rooms: undefined, imageUrl: resource(row.imageUrl), attachments: attachments(row.attachments) })),
     moneyEntries: options.includeCosts ? trip.moneyEntries.map(row => ({ ...row, payerId: null, payerName: null, shares: [], payments: [], attachments: attachments(row.attachments) })) : [],
   };
 }
