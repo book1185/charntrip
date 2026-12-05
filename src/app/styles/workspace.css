@@ -277,7 +277,7 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
 .inline-action-link > span { min-width: 0; overflow-wrap: anywhere; }
 .inline-action-link.map-link { gap: 4px; color: var(--muted-foreground); font-weight: 450; }
 .inline-action-link.map-link:hover { color: var(--primary); }
-.trip-row-arrow { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--muted); color: var(--foreground); transition: background-color 140ms ease, color 140ms ease; }
+.trip-row-arrow { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: var(--muted); color: var(--foreground); transition: background-color var(--charntrip-motion-control) var(--charntrip-motion-ease), color var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .trip-row-link:hover .trip-row-arrow, .trip-row-link:focus-visible .trip-row-arrow { background: var(--secondary); color: var(--primary); }
 .trip-share-trigger { border-color: var(--border); border-radius: 50%; background: var(--card); color: var(--muted-foreground); }
 .trip-share-trigger:hover:not(:disabled) { border-color: var(--input); background: var(--secondary); color: var(--primary); }
@@ -352,27 +352,33 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
   .trip-details-list li:nth-child(3) svg { color: var(--tone-amber); }
   .trip-details-list li:nth-child(4) svg { color: var(--tone-berry); }
   .auth-layout {
-    max-width: 540px;
-    align-content: start;
+    max-width: none;
+    align-content: stretch;
+    align-items: stretch;
     grid-template-rows: max-content max-content;
     gap: 0;
-    padding-block: var(--space-3) var(--space-5);
+    padding: var(--space-3) 0 0;
   }
   .auth-layout .travel-preview-auth {
     order: -1;
     min-height: 0;
-    height: clamp(142px, 38vw, 190px);
-    border-radius: var(--radius-panel);
+    height: auto;
+    border-radius: 0;
   }
   .auth-panel {
     position: relative;
     z-index: 1;
     margin-block-start: -24px;
-    padding: 20px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    padding: clamp(28px, 5vh, 48px) var(--page-left) max(24px, env(safe-area-inset-bottom));
     border: 1px solid var(--border);
-    border-radius: var(--radius-panel);
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    border-bottom: 0;
     background: var(--card);
-    box-shadow: 0 14px 34px color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: 0 -10px 28px color-mix(in srgb, var(--foreground) 7%, transparent);
   }
   .auth-panel h1 {
     max-width: 100%;
@@ -389,7 +395,7 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
   }
   .auth-panel .google-auth-button:hover { background: color-mix(in srgb, var(--primary), black 10%); }
   .auth-panel .google-auth-button > svg { margin-inline-start: auto; }
-  .auth-alternate { margin-top: var(--space-2); }
+  .auth-alternate { margin-top: clamp(24px, 4vh, 38px); }
   .auth-route-sample, .auth-feature-summary { display: none; }
   .home-route-sample { display: block; width: calc(100% - var(--page-left) - var(--page-right)); margin-inline: auto; padding-inline: 0; }
   .auth-route-sample > h2, .home-route-sample > h2 { margin: 0 0 10px; color: var(--muted-foreground); font-size: 13px; font-weight: 620; line-height: 1.4; }
@@ -423,9 +429,14 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
   .auth-form { max-width: none; }
 }
 
+@media (max-width: 760px) and (min-height: 521px) {
+  .auth-layout { grid-template-rows: minmax(200px, min(35svh, 320px)) minmax(340px, 1fr); }
+}
+
 @media (max-width: 760px) and (max-height: 520px) {
-  .auth-layout .travel-preview-auth { height: 190px; }
+  .auth-layout { grid-template-rows: minmax(180px, 34svh) minmax(340px, 1fr); }
   .auth-layout { padding-block-end: var(--space-4); }
+  .auth-panel { justify-content: flex-start; }
   .auth-page-note { padding-block: 10px 14px; }
 }
 

@@ -26,13 +26,13 @@ function DropdownMenuContent({ className, ...props }: ComponentProps<typeof Menu
   return <Menu.Portal>
     <Menu.Content sideOffset={6} collisionPadding={12} align="end"
       data-slot="dropdown-menu-content"
-      className={cn("motion-menu-content z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 max-w-[var(--radix-dropdown-menu-content-available-width)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
+      className={cn("z-[70] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 max-w-[var(--radix-dropdown-menu-content-available-width)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md", className)}
       {...props} />
   </Menu.Portal>;
 }
 
 function DropdownMenuItem({ className, ...props }: ComponentProps<typeof Menu.Item>) {
-  return <Menu.Item className={cn("flex min-h-[var(--target)] cursor-pointer select-none items-center gap-2.5 rounded-md px-3 py-2 text-sm outline-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0", className)} {...props} />;
+  return <Menu.Item data-slot="dropdown-menu-item" className={cn("flex min-h-[var(--target)] cursor-pointer select-none items-center gap-2.5 rounded-md px-3 py-2 text-sm outline-none data-[highlighted]:bg-secondary data-[disabled]:cursor-default data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0", className)} {...props} />;
 }
 
 function DropdownMenuSeparator() {

@@ -1,41 +1,72 @@
 :root {
-  --motion-fast: 140ms;
-  --motion-standard: 180ms;
-  --motion-enter: 200ms;
-  --motion-ease: cubic-bezier(.2, .75, .25, 1);
+  --charntrip-motion-control: 140ms;
+  --charntrip-motion-surface: 180ms;
+  --charntrip-motion-arrival: 220ms;
+  --charntrip-motion-exit: 120ms;
+  --charntrip-motion-distance-control: 4px;
+  --charntrip-motion-distance-surface: 7px;
+  --charntrip-motion-distance-sheet: 10px;
+  --charntrip-motion-ease: cubic-bezier(.2, .75, .25, 1);
+  --charntrip-motion-ease-arrive: cubic-bezier(.18, .82, .22, 1);
 }
 
-:where([data-slot="button"], [data-slot="select-trigger"], .planner-tab, .day-tab, .navigation-link) {
-  transition-duration: var(--motion-fast);
-  transition-timing-function: var(--motion-ease);
+/* A steady route arrival, a softer surface entrance, and quick control feedback. */
+:where(
+  [data-slot="button"], [data-slot="badge"], [data-slot="select-trigger"],
+  [data-slot="checkbox"], [data-slot="select-item"], [data-slot="dropdown-menu-item"],
+  .planner-tab, .day-tab, .navigation-link, .trip-row, .trip-row-arrow,
+  .ledger-cost-row, .details-chevron, .account-trigger-chevron,
+  .trip-switcher-chevron, .document-index-day, .document-index-section,
+  .file-dropzone, .app-header, .planner-main[aria-busy="true"] > :not(.planner-route-progress)
+) {
+  transition-duration: var(--charntrip-motion-control) !important;
+  transition-timing-function: var(--charntrip-motion-ease) !important;
 }
 
 :where(input, textarea, .planner-input, .planner-textarea) {
-  transition: border-color var(--motion-fast) var(--motion-ease),
-    background-color var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease);
+  transition-property: border-color, background-color, box-shadow;
+  transition-duration: var(--charntrip-motion-control);
+  transition-timing-function: var(--charntrip-motion-ease);
+}
+
+:where([data-slot="checkbox"]) {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: var(--charntrip-motion-control);
+  transition-timing-function: var(--charntrip-motion-ease);
+}
+
+:where([data-slot="select-item"], [data-slot="dropdown-menu-item"]) {
+  transition-property: background-color, color;
+  transition-duration: var(--charntrip-motion-control);
+  transition-timing-function: var(--charntrip-motion-ease);
+}
+
+:where(.task-options, .editor-group, .cancelled-bookings, .booking-row-extra) > summary {
+  transition: color var(--charntrip-motion-control) var(--charntrip-motion-ease),
+    background-color var(--charntrip-motion-control) var(--charntrip-motion-ease);
 }
 
 [data-slot="select-trigger"] > svg {
-  transition: transform var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
+  transition: transform var(--charntrip-motion-control) var(--charntrip-motion-ease),
+    color var(--charntrip-motion-control) var(--charntrip-motion-ease);
 }
 
 [data-slot="select-trigger"][data-state="open"] > svg { transform: rotate(180deg); }
 
 :is([data-slot="select-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"])[data-state="open"] {
-  animation: motion-menu-in var(--motion-standard) var(--motion-ease) both;
+  animation: charntrip-popover-enter var(--charntrip-motion-surface) var(--charntrip-motion-ease-arrive) both;
 }
 
 [data-slot="dialog-overlay"][data-state="open"] {
-  animation: motion-overlay-in 160ms ease-out both;
+  animation: charntrip-overlay-enter var(--charntrip-motion-surface) var(--charntrip-motion-ease-arrive) both;
 }
 
 [data-slot="dialog-content"][data-state="open"] {
-  animation: motion-dialog-in var(--motion-enter) var(--motion-ease) both;
+  animation: charntrip-dialog-enter var(--charntrip-motion-arrival) var(--charntrip-motion-ease-arrive) both;
 }
 
-.app-dialog[data-placement="editor"][data-state="open"] { animation-name: motion-dialog-editor-in; }
-.app-dialog[data-placement="bottom"][data-state="open"] { animation-name: motion-dialog-sheet-in; }
+.app-dialog[data-placement="editor"][data-state="open"] { animation-name: charntrip-drawer-enter; }
+.app-dialog[data-placement="bottom"][data-state="open"] { animation-name: charntrip-sheet-enter; }
 
 /* Dismiss overlays at once so a second open surface does not show through an exit. */
 [data-slot="dialog-overlay"][data-state="closed"],
@@ -44,75 +75,65 @@
   animation: none !important;
 }
 
-::view-transition {
-  pointer-events: none;
-}
+::view-transition { pointer-events: none; }
 
-::view-transition-group(route-content) {
+::view-transition-group(charntrip-route-content),
+::view-transition-group(charntrip-planner-sections) {
   animation: none;
 }
 
-::view-transition-group(planner-sections) {
-  animation: none;
+::view-transition-old(.charntrip-route-exit) {
+  animation: charntrip-content-exit var(--charntrip-motion-exit) var(--charntrip-motion-ease) both;
 }
 
-::view-transition-old(.route-content-exit) {
-  animation: motion-route-out 110ms ease-in both;
+::view-transition-new(.charntrip-route-enter) {
+  animation: charntrip-route-arrival var(--charntrip-motion-arrival) var(--charntrip-motion-ease-arrive) both;
 }
 
-::view-transition-new(.route-content-enter) {
-  animation: motion-route-in var(--motion-enter) var(--motion-ease) both;
+::view-transition-old(.charntrip-content-update) {
+  animation: charntrip-content-exit var(--charntrip-motion-exit) var(--charntrip-motion-ease) both;
 }
 
-::view-transition-old(.planner-panel-update) {
-  animation: motion-panel-out 100ms ease-in both;
+::view-transition-new(.charntrip-content-update) {
+  animation: charntrip-content-enter var(--charntrip-motion-surface) var(--charntrip-motion-ease-arrive) both;
 }
 
-::view-transition-new(.planner-panel-update) {
-  animation: motion-panel-in var(--motion-standard) var(--motion-ease) both;
-}
-
-@keyframes motion-menu-in {
-  from { opacity: 0; translate: 0 4px; }
+@keyframes charntrip-popover-enter {
+  from { opacity: 0; translate: 0 var(--charntrip-motion-distance-control); }
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes motion-overlay-in {
+@keyframes charntrip-overlay-enter {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes motion-dialog-in {
-  from { opacity: 0; translate: 0 7px; }
+@keyframes charntrip-dialog-enter {
+  from { opacity: 0; translate: 0 var(--charntrip-motion-distance-surface); }
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes motion-dialog-editor-in {
-  from { opacity: 0; translate: 10px 0; }
+@keyframes charntrip-drawer-enter {
+  from { opacity: 0; translate: var(--charntrip-motion-distance-sheet) 0; }
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes motion-dialog-sheet-in {
-  from { opacity: 0; translate: 0 10px; }
+@keyframes charntrip-sheet-enter {
+  from { opacity: 0; translate: 0 var(--charntrip-motion-distance-sheet); }
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes motion-panel-in {
-  from { opacity: .7; }
+@keyframes charntrip-route-arrival {
+  from { opacity: 0; translate: 0 var(--charntrip-motion-distance-surface); }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes charntrip-content-enter {
+  from { opacity: .72; }
   to { opacity: 1; }
 }
 
-@keyframes motion-panel-out {
-  from { opacity: 1; }
-  to { opacity: .7; }
-}
-
-@keyframes motion-route-in {
-  from { opacity: 0; translate: 0 4px; }
-  to { opacity: 1; translate: 0 0; }
-}
-
-@keyframes motion-route-out {
+@keyframes charntrip-content-exit {
   from { opacity: 1; }
   to { opacity: 0; }
 }

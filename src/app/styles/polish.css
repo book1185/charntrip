@@ -5,7 +5,7 @@
 :is(.workspace-heading, .section-heading-row) h2 { font-weight: var(--workspace-heading-weight); }
 :is(.trip-library-actions, .trip-plan-actions) [data-slot="button"] { gap: 8px; }
 .trip-list { overflow: hidden; border-radius: var(--radius-panel); background: var(--card); }
-.trip-row { transition: background-color 140ms ease; }
+.trip-row { transition: background-color var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .trip-row:focus-within { background: var(--secondary); }
 .trip-row-link { padding-block: 20px; }
 .trip-row-heading > strong { font-weight: 620; letter-spacing: -.025em; }
@@ -89,8 +89,8 @@
   .planner-main .budget-content .section-heading-divider { padding-bottom: var(--space-4); margin-bottom: var(--space-4); }
 }
 .day-tab.is-selected { background: var(--secondary); box-shadow: inset 0 -2px 0 var(--primary); }
-.planner-tab, .day-tab { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
-.ledger-cost-row { transition: background-color 140ms ease, border-color 140ms ease; }
+.planner-tab, .day-tab { transition: color var(--charntrip-motion-control) var(--charntrip-motion-ease), background-color var(--charntrip-motion-control) var(--charntrip-motion-ease), border-color var(--charntrip-motion-control) var(--charntrip-motion-ease), box-shadow var(--charntrip-motion-control) var(--charntrip-motion-ease); }
+.ledger-cost-row { transition: background-color var(--charntrip-motion-control) var(--charntrip-motion-ease), border-color var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .booking-cost-summary {
   padding: 2px 0 2px 12px;
   border: 0;

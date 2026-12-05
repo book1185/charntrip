@@ -4,7 +4,7 @@ import { TravelPreview } from "@/components/travel-preview";
 import { SamplePlannerIllustration } from "@/components/sample-planner-illustration";
 import { TripDetailsSummary } from "@/components/trip-details-summary";
 import { AuthForm } from "@/components/auth-form";
-import { RouteContentTransition } from "@/components/route-content-transition";
+import { MotionBoundary } from "@/components/motion-boundary";
 import type { Locale, Messages } from "@/lib/locale";
 
 export function AuthPage({ mode, configured, locale, messages: t }: { mode: "login" | "register"; configured: boolean; locale: Locale; messages: Messages }) {
@@ -13,7 +13,7 @@ export function AuthPage({ mode, configured, locale, messages: t }: { mode: "log
   return (
     <div className="auth-page">
       <AppHeader language={locale} page="auth" />
-      <RouteContentTransition>
+      <MotionBoundary>
       <main className="auth-layout">
         <div className="auth-panel">
           <h1>{isRegister ? t.registerTitle : t.loginTitle}</h1>
@@ -25,7 +25,7 @@ export function AuthPage({ mode, configured, locale, messages: t }: { mode: "log
         <TripDetailsSummary messages={t} className="auth-feature-summary" />
         <TravelPreview locale={locale} />
       </main>
-      </RouteContentTransition>
+      </MotionBoundary>
       <footer className="auth-page-note">{t.caption}</footer>
     </div>
   );

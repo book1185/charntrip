@@ -20,15 +20,15 @@
   box-shadow: 0 10px 32px var(--shadow-color);
   color: var(--foreground);
   pointer-events: auto;
-  animation: app-toast-in 160ms ease-out;
+  animation: charntrip-toast-arrive var(--charntrip-motion-surface) var(--charntrip-motion-ease-arrive) both;
 }
 .app-toast > svg { color: var(--success); }
 .app-toast--error > svg { color: var(--destructive); }
 .app-toast--info > svg { color: var(--tone-river); }
 .app-toast p { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .app-toast-dismiss[data-slot="button"] { width: 44px; height: 44px; }
-@keyframes app-toast-in {
-  from { opacity: 0; transform: translateY(-6px); }
+@keyframes charntrip-toast-arrive {
+  from { opacity: 0; transform: translateY(calc(0px - var(--charntrip-motion-distance-surface))); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (max-width: 760px) {

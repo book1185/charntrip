@@ -12,7 +12,7 @@
 .editor-group { padding: 14px 0 0; border-top: 1px solid var(--border); }
 .editor-group > summary { display: flex; align-items: center; gap: 10px; min-height: var(--target); margin-bottom: 12px; color: var(--foreground); font-size: 14px; font-weight: 620; @apply cursor-pointer; list-style: none; }
 .editor-group > summary::-webkit-details-marker { display: none; }
-.details-chevron { flex: 0 0 auto; width: 16px; height: 16px; color: var(--muted-foreground); transition: transform 150ms ease; }
+.details-chevron { flex: 0 0 auto; width: 16px; height: 16px; color: var(--muted-foreground); transition: transform var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .cancelled-bookings > summary > .details-chevron { margin-left: auto; }
 .editor-group[open] > summary > .details-chevron, .cancelled-bookings[open] > summary > .details-chevron { transform: rotate(180deg); }
 .editor-group[open] > summary { margin-bottom: 13px; }
@@ -273,7 +273,7 @@
 .image-upload-spinner { animation: upload-spin 1s linear infinite; }
 .file-attachments-field { display: grid; min-width: 0; gap: 9px; }
 .file-attachments-native-input { display: none; }
-.file-dropzone { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); transition: border-color .15s ease, background-color .15s ease; }
+.file-dropzone { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); transition: border-color var(--charntrip-motion-control) var(--charntrip-motion-ease), background-color var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .file-dropzone.is-dragging { border-color: var(--primary); background: var(--accent); }
 .file-picker-button {
   display: grid;

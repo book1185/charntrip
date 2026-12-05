@@ -2,7 +2,7 @@
 
 import { getMessages, translate } from "@/lib/messages";
 import { usePathname, useRouter } from "next/navigation";
-import { startTransition, useEffect, useRef, useState, ViewTransition, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { startTransition, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   ArrowUp, ArrowDown, ExternalLink, BedDouble, CalendarDays, CalendarRange,
   ArrowRight, CarFront, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, FileJson, GripVertical,
@@ -35,6 +35,7 @@ import { SplitPlanOverview } from "./split-plan-overview";
 import { costWithoutSharesLabel, formatMoney, statusName, toCents } from "./planner-money";
 import { PlannerEditor } from "./planner-editor";
 import { TripDatesDialog } from "./trip-dates-dialog";
+import { MotionBoundary } from "@/components/motion-boundary";
 import { localizeUserMessage } from "@/lib/localize-message";
 import type { BookingRecord, DayRecord, EditorState, ItemRecord, MoneyEntryRecord, TripRecord } from "./types";
 
@@ -243,7 +244,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   const tabsList = useRef<HTMLDivElement>(null);
   const tabScrollOffsets = useRef<Partial<Record<PlannerTab, number>>>({});
   const pendingTabOffset = useRef<number | null>(null);
-  const [requestedDayId, setSelectedDayId] = useState(trip.days[0]?.id ?? null);
+  const [requestedDayId, setSelectedDayId] = useState<string | null>(trip.days[0]?.id ?? null);
   const [travelerFilter, setTravelerFilter] = useState("all");
   const [sourceTarget, setSourceTarget] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -666,7 +667,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
           ))}
         </TabsList>
 
-      <ViewTransition name="planner-sections" default="none" update="planner-panel-update">
+      <MotionBoundary mode="update" name="charntrip-planner-sections">
       <TabsContent value="itinerary" forceMount className="planner-content itinerary-content">
         <h2 className="sr-only">{translate(thai, "plannerClient", "itinerary")}</h2>
         {canEdit && !trip.days.some(day => day.items.length || day.bookings.length) && <div className="ai-plan-invitation"><div><strong>{translate(thai, "plannerClient", "startWithAnAiDraft")}</strong><p>{translate(thai, "plannerClient", "takeAPromptToYourAiThenBringThePlanHereToMakeItYours")}</p></div><AiPlannerButton trip={trip} locale={locale} /></div>}
@@ -1034,7 +1035,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
         <PlannerBudget trip={trip} locale={locale} canEdit={canEdit} onEdit={openEditor} onViewSource={viewCostSource}
           onDelete={(id, title) => confirmChange(translate(thai, "plannerClient", "deleteTitle", { "title": title }), translate(thai, "plannerClient", "thisCostAndItsPaymentRecordsWillBeRemovedFromBudget"), translate(thai, "plannerClient", "deleteCost"), () => deleteMoneyEntry(trip.id, id), translate(locale, "plannerClient", "costDeleted"))} />
       </TabsContent>
-      </ViewTransition>
+      </MotionBoundary>
 
       </Tabs>
 

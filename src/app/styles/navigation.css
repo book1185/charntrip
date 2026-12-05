@@ -9,7 +9,7 @@
   padding-block-start: env(safe-area-inset-top);
   border-block-end: 1px solid var(--border);
   background: var(--card);
-  transition: background-color 180ms ease, box-shadow 180ms ease;
+  transition: background-color var(--charntrip-motion-surface) var(--charntrip-motion-ease), box-shadow var(--charntrip-motion-surface) var(--charntrip-motion-ease);
 }
 .app-header[data-scrolled] { box-shadow: 0 2px 12px color-mix(in srgb, var(--foreground) 5%, transparent); }
 .planner-route-progress {
@@ -37,7 +37,7 @@
 .planner-main[aria-busy="true"] > :not(.planner-route-progress) {
   opacity: .72;
   pointer-events: none;
-  transition: opacity 150ms ease-out;
+  transition: opacity var(--charntrip-motion-control) var(--charntrip-motion-ease);
 }
 @supports (backdrop-filter: blur(14px)) {
   .app-header[data-scrolled] {
@@ -110,7 +110,7 @@
   position: relative;
   padding-inline: 14px;
   color: var(--muted-foreground);
-  transition: color 160ms ease, background-color 160ms ease;
+  transition: color var(--charntrip-motion-control) var(--charntrip-motion-ease), background-color var(--charntrip-motion-control) var(--charntrip-motion-ease);
 }
 .workspace-navigation .navigation-link::after {
   position: absolute;
@@ -121,7 +121,8 @@
   content: "";
   opacity: 0;
   transform: scaleX(.5);
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity var(--charntrip-motion-control) var(--charntrip-motion-ease), transform var(--charntrip-motion-control) var(--charntrip-motion-ease);
+  transform-origin: left center;
 }
 .workspace-navigation .navigation-link[aria-current] { background: transparent; color: var(--primary); }
 .workspace-navigation .navigation-link:is(:hover, :focus-visible) { background: var(--muted); color: var(--foreground); }
@@ -134,7 +135,7 @@
   background: var(--card);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color var(--charntrip-motion-control) var(--charntrip-motion-ease), border-color var(--charntrip-motion-control) var(--charntrip-motion-ease);
 }
 .app-header-actions .language-select-trigger:is(:hover, :active, [data-state="open"]),
 .app-header-actions .public-signin:is(:hover, :active) {
@@ -162,7 +163,7 @@
   font-weight: 650;
 }
 .account-trigger-name { overflow: hidden; text-overflow: ellipsis; }
-.account-trigger-chevron { color: var(--muted-foreground); transition: transform 160ms ease; }
+.account-trigger-chevron { color: var(--muted-foreground); transition: transform var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .account-trigger[data-state="open"] .account-trigger-chevron { transform: rotate(180deg); }
 
 .account-panel {
@@ -204,7 +205,7 @@
 
 .trip-switcher-trigger { display: none; }
 .trip-switcher-pin { color: var(--primary); }
-.trip-switcher-chevron { color: var(--muted-foreground); transition: transform 160ms ease; }
+.trip-switcher-chevron { color: var(--muted-foreground); transition: transform var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .trip-switcher-trigger[data-state="open"] .trip-switcher-chevron { transform: rotate(180deg); }
 .trip-switcher-trigger[data-state="open"] { background: var(--secondary); color: var(--primary); }
 .planner-sidebar { border-inline-end: 1px solid var(--border); background: var(--card); }

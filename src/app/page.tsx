@@ -7,7 +7,7 @@ import { TripDetailsSummary } from "@/components/trip-details-summary";
 import { SamplePlannerIllustration } from "@/components/sample-planner-illustration";
 import { getCurrentAccount } from "@/lib/accounts";
 import { getLocale, getMessages } from "@/lib/locale";
-import { RouteContentTransition } from "@/components/route-content-transition";
+import { MotionBoundary } from "@/components/motion-boundary";
 
 export const instant = false;
 
@@ -18,7 +18,7 @@ export default async function Home() {
   return (
     <div className="home-page">
       <AppHeader language={locale} page="home" account={user} />
-      <RouteContentTransition>
+      <MotionBoundary>
       <main>
         <div className="home-hero">
           <div className="hero-copy">
@@ -35,7 +35,7 @@ export default async function Home() {
           <TripDetailsSummary messages={t} className="home-feature-summary" />
         </div>
       </main>
-      </RouteContentTransition>
+      </MotionBoundary>
     </div>
   );
 }

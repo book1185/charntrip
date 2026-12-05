@@ -61,6 +61,14 @@ Show the choices needed for the current task first. Use the trip’s saved defau
 - Use a pointer cursor for enabled actions and preserve the grab cursor on drag handles.
 - Use brief empty and error states. Tell people what they can do from the current screen and put field errors next to the relevant control. Write Thai and English labels with the same intent when the route supports both.
 
+## Motion
+
+Use the shared `--charntrip-motion-*` tokens in [motion.css](src/app/styles/motion.css) and [MotionBoundary](src/components/motion-boundary.tsx). Keep the motion recognizable as Charntrip: quick control feedback, a quiet route fade with a small arrival shift, and short surface entrances with no spring or bounce. Let the orange active-route underline carry the route cue.
+
+- Keep shared headers and navigation outside a route `MotionBoundary`; animate only the content that changes. Use `mode="update"` for state-driven content and wrap its update in React `startTransition`.
+- Use the shared surface entrance for menus and dialogs. Dismiss popovers and dialogs immediately when an exit would reveal another open surface underneath.
+- Keep loading shimmer and progress motion specific to their status. Respect `prefers-reduced-motion` for all other transitions.
+
 ## Components and overlays
 
 Use the local shadcn/Radix components in [src/components/ui](src/components/ui). Prefer `Button`, `Input`, `Select` with `SelectValue`, `Tabs`, and `Popover` for their established interactions. Use the shared shadcn `Select` for every dropdown choice, and native date/time inputs where platform pickers help. Keep server action field names and persisted enum values stable.

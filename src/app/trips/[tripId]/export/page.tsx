@@ -5,7 +5,7 @@ import { loadPlannerTrip } from "@/lib/trip-reader";
 import { readerTrip } from "@/lib/public-trip";
 import { getLocale } from "@/lib/locale";
 import { TripDocument } from "@/components/trip-document";
-import { RouteContentTransition } from "@/components/route-content-transition";
+import { MotionBoundary } from "@/components/motion-boundary";
 export const instant = false;
 export const metadata = { title: "PDF preview · Charntrip", robots: { index: false, follow: false } };
 export default async function ExportTrip({ params, searchParams }: { params: Promise<{ tripId: string }>; searchParams: Promise<{ costs?: string; attachments?: string }> }) {
@@ -20,5 +20,5 @@ export default async function ExportTrip({ params, searchParams }: { params: Pro
   const includeAttachments = options.attachments !== "0";
   // Use public asset links only when the owner enabled the matching visibility.
   const useLink = link && (!includeAttachments || link.includeAttachments) && (!includeCosts || link.includeCosts);
-  return <RouteContentTransition><TripDocument trip={readerTrip(loaded.plannerTrip, { includeCosts, includeAttachments, token: useLink ? link.token : undefined })} locale={await getLocale()} /></RouteContentTransition>;
+  return <MotionBoundary><TripDocument trip={readerTrip(loaded.plannerTrip, { includeCosts, includeAttachments, token: useLink ? link.token : undefined })} locale={await getLocale()} /></MotionBoundary>;
 }
