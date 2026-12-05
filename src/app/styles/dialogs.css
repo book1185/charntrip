@@ -625,3 +625,68 @@
 @media (min-width: 380px) and (max-width: 540px) {
   .ai-plan-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.rental-editor-route {
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--background);
+}
+
+.rental-editor-endpoint {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.rental-editor-endpoint + .rental-editor-endpoint,
+.rental-editor-duration {
+  border-top: 1px solid var(--border);
+}
+
+.rental-editor-endpoint h3,
+.rental-editor-duration {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--type-meta);
+  font-weight: 650;
+}
+
+.rental-editor-endpoint h3 svg,
+.rental-editor-duration svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--primary);
+}
+
+.rental-date-time {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-2);
+}
+
+.rental-editor-endpoint .rental-same-place {
+  width: fit-content;
+  min-height: 44px;
+  padding-inline: 0;
+}
+
+.rental-editor-duration {
+  padding: var(--space-3) var(--space-4);
+  color: var(--muted-foreground);
+}
+
+.rental-editor-endpoint input[data-slot="input"] {
+  background: var(--card);
+}
+
+@media (max-width: 460px) {
+  .rental-date-time {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

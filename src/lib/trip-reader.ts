@@ -126,6 +126,8 @@ export async function loadPlannerTrip(where: Prisma.TripWhereInput) {
       vendor: booking.vendor,
       location: booking.location,
       googleMapsUrl: booking.googleMapsUrl,
+      returnLocation: booking.returnLocation,
+      returnGoogleMapsUrl: booking.returnGoogleMapsUrl,
       imageUrl: booking.imageUrl,
       startDate: dateKey(booking.startDate)!,
       endDate: dateKey(booking.endDate)!,

@@ -724,6 +724,7 @@ export async function sortDayByTime(tripId: string, dayId: string): Promise<Acti
 
 async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripId: string, input: {
   id?: string; kind: string; icon?: string; title: string; vendor?: string; location?: string; googleMapsUrl?: string; startDate: string; endDate: string;
+  returnLocation?: string; returnGoogleMapsUrl?: string;
   startTime?: string; endTime?: string; billableDays?: string; notes?: string; imageUrl?: string; attachments?: string;
   travelerIds?: string[]; links?: string; confirmExtend?: boolean;
 }): Promise<ActionResult & { id?: string }> {
@@ -750,6 +751,9 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
   if (imageUrl && !isValidImageUrl(imageUrl, tripId)) return { ok: false, fieldErrors: { imageUrl: "Enter a full image URL or upload an image." } };
   if (attachments === null) return { ok: false, fieldErrors: { attachments: "Check the attached files and try again." } };
   const kind = input.kind === BookingKind.RENTAL ? BookingKind.RENTAL : input.kind === BookingKind.PASS ? BookingKind.PASS : BookingKind.STAY;
+  const returnMapsInput = kind === BookingKind.RENTAL ? cleanText(input.returnGoogleMapsUrl, 1000) : "";
+  const returnGoogleMapsUrl = returnMapsInput ? normalizeGoogleMapsUrl(returnMapsInput) : null;
+  if (returnMapsInput && !returnGoogleMapsUrl) return { ok: false, fieldErrors: { returnGoogleMapsUrl: "Enter a valid Google Maps link." } };
   const billableDays = kind === BookingKind.RENTAL && input.billableDays ? Number(input.billableDays) : null;
   if (billableDays !== null && (!Number.isInteger(billableDays) || billableDays < 1 || billableDays > 366)) return { ok: false, fieldErrors: { billableDays: "Enter agreed days from 1 to 366." } };
   const links = parseLinks(input.links);
@@ -778,6 +782,8 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
     if (datesChanged) await createMissingDays(tx, tripId, start, end, input.confirmExtend === true);
     const data = {
       kind, icon: icon as BookingIconEnum, title, vendor: cleanText(input.vendor, 120) || null, location: cleanText(input.location, 160) || null, googleMapsUrl, imageUrl: imageUrl || null,
+      returnLocation: kind !== BookingKind.RENTAL ? null : input.returnLocation === undefined ? undefined : cleanText(input.returnLocation, 160) || null,
+      returnGoogleMapsUrl: kind !== BookingKind.RENTAL ? null : input.returnGoogleMapsUrl === undefined ? undefined : returnGoogleMapsUrl,
       startDate: start, endDate: end, startTime: startTime || null, endTime: endTime || null,
       billableDays, notes: cleanText(input.notes, 3000) || null,
     };
@@ -1301,7 +1307,7 @@ const planFields: Record<string, string[]> = {
   trip: ["title", "location", "currency", "coverImageUrl", "attachments"],
   travelers: ["id", "name", "email"],
   days: ["date", "title", "route", "travelers", "order"],
-  bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip"],
+  bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "returnLocation", "returnGoogleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip"],
   stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "transportMode", "transportModeOther", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
   costs: ["id", "title", "amount", "perTraveler", "currency", "category", "stage", "scope", "splitMode", "followsAttendance", "travelers", "shares", "date", "stop", "booking", "paymentStatus", "payer", "payments", "attachments"],
   remove: ["costs", "stops", "bookings"],
@@ -1460,6 +1466,8 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           icon: row.icon === undefined ? undefined : planEnum(row, "icon", BookingIconEnum, defaultBookingIcon(kind)),
           title: planText(row, "title"),
           vendor: planText(row, "vendor"), location: planText(row, "location"), googleMapsUrl: planText(row, "googleMapsUrl"), notes: planText(row, "notes"),
+          returnLocation: "returnLocation" in row ? planText(row, "returnLocation") : undefined,
+          returnGoogleMapsUrl: "returnGoogleMapsUrl" in row ? planText(row, "returnGoogleMapsUrl") : undefined,
           startDate: planText(row, "startDate"), endDate: planText(row, "endDate"),
           startTime: planText(row, "startTime"), endTime: planText(row, "endTime"),
           billableDays: planAmount(row, "billableDays"), imageUrl: planText(row, "imageUrl"),

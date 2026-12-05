@@ -64,6 +64,8 @@ export type BookingRecord = {
   vendor: string | null;
   location: string | null;
   googleMapsUrl: string | null;
+  returnLocation: string | null;
+  returnGoogleMapsUrl: string | null;
   imageUrl: string | null;
   startDate: string;
   endDate: string;

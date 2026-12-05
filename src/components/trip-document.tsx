@@ -3,6 +3,7 @@ import { CalendarDays, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRoun
 import type { AttachmentRecord, BookingRecord, LinkRecord, TripRecord } from "@/app/trips/[tripId]/types";
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
+import { rentalEndpoints } from "@/lib/rental-booking";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { decodeResourceLabel, inferResourceUrlKind, resourceDisplayLabel } from "@/lib/resource-urls";
 
@@ -57,13 +58,13 @@ function Resources({ links = [], attachments = [] }: { links?: LinkRecord[]; att
   );
 }
 
-function MapAction({ location, url }: { location: string | null; url: string | null }) {
+function MapAction({ location, url, label }: { location: string | null; url: string | null; label?: string }) {
   const href = safeHref(url) ?? (location ? googleMapsSearchUrl(location) : undefined);
   if (!href) return null;
 
   return (
     <a className="inline-action-link document-action document-map" href={href} target="_blank" rel="noopener noreferrer">
-      <MapPin size={14} aria-hidden="true" /><span>{location || "Google Maps"}</span>
+      <MapPin size={14} aria-hidden="true" /><span>{label && <strong>{label} · </strong>}{location || "Google Maps"}</span>
     </a>
   );
 }
@@ -164,7 +165,11 @@ export function TripDocument({
                   {entries.map(entry => {
                     if (entry.kind === "booking") {
                       const { booking } = entry;
-                      const place = booking.location || booking.vendor;
+                      const rentalPlaces = booking.kind === "RENTAL" ? rentalEndpoints(booking) : null;
+                      const sameDay = booking.startDate === booking.endDate;
+                      const place = rentalPlaces
+                        ? (day.date === booking.startDate ? rentalPlaces.pickup.location : day.date === booking.endDate ? rentalPlaces.dropoff.location : null)
+                        : booking.location || booking.vendor;
                       const timing = bookingTiming(booking, day.date, thai);
                       return (
                         <li className="document-stop" key={`booking-${booking.id}`}>
@@ -174,6 +179,9 @@ export function TripDocument({
                           <div className="document-stop-content">
                             <h3>{booking.title}</h3>
                             {place && <p className="document-route">{place}</p>}
+                            {rentalPlaces && sameDay && rentalPlaces.dropoff !== rentalPlaces.pickup && rentalPlaces.dropoff.location && (
+                              <p className="document-route">{translate(thai, "tripDocument", "return")} · {rentalPlaces.dropoff.location}</p>
+                            )}
                             <a className="inline-action-link document-action document-booking-link" href={`#booking-${booking.id}`}>
                               <span>{translate(thai, "tripDocument", "viewBooking")}</span>
                             </a>
@@ -228,6 +236,7 @@ export function TripDocument({
           <section className="document-appendix" id="document-bookings" aria-labelledby="document-bookings-title">
             <header className="document-section-heading"><h2 id="document-bookings-title">{bookingsLabel}</h2></header>
             {trip.bookings.map(booking => {
+              const rentalPlaces = booking.kind === "RENTAL" ? rentalEndpoints(booking) : null;
               const times = [booking.startTime, booking.endTime].filter(Boolean).join(" – ");
               return (
                 <section className="document-booking" key={booking.id} id={`booking-${booking.id}`}>
@@ -241,7 +250,12 @@ export function TripDocument({
                       {times && <span>{times}</span>}
                     </div>
                   </div>
-                  <MapAction location={booking.location} url={booking.googleMapsUrl} />
+                  {rentalPlaces ? <>
+                    <MapAction location={rentalPlaces.pickup.location} url={rentalPlaces.pickup.googleMapsUrl}
+                      label={translate(thai, "tripDocument", "pickup")} />
+                    <MapAction location={rentalPlaces.dropoff.location} url={rentalPlaces.dropoff.googleMapsUrl}
+                      label={translate(thai, "tripDocument", "return")} />
+                  </> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
                   {booking.notes && <p className="document-notes">{booking.notes}</p>}
                   <Resources links={booking.links} attachments={booking.attachments} />
                 </section>

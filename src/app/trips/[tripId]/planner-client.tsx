@@ -1,5 +1,6 @@
 "use client";
 
+import { estimatedRentalDays, rentalEndpoints } from "@/lib/rental-booking";
 import { getMessages, translate } from "@/lib/messages";
 import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -801,8 +802,13 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               const draggedIndex = dragPreview ? selectedDayEntries.findIndex(({ ref }) => ref === dragPreview.ref) : -1;
               const dropSide = dragPreview?.target?.kind === "entry" && dragPreview.target.id === entry.ref && draggedIndex !== entryIndex
                 ? draggedIndex < entryIndex ? "after" : "before" : undefined;
-              const location = item?.location ?? booking?.location;
-              const googleMapsUrl = item?.googleMapsUrl ?? booking?.googleMapsUrl;
+              const rentalPlaces = booking?.kind === "RENTAL" ? rentalEndpoints(booking) : null;
+              const isRentalReturn = rentalPlaces && selectedDay.date === booking?.endDate;
+              const sharedRentalPlace = rentalPlaces && rentalPlaces.pickup === rentalPlaces.dropoff;
+              const rentalDayPlace = isBookingStart ? rentalPlaces?.pickup : isRentalReturn ? rentalPlaces?.dropoff : null;
+              const location = rentalPlaces ? rentalDayPlace?.location : item?.location ?? booking?.location;
+              const googleMapsUrl = rentalPlaces ? rentalDayPlace?.googleMapsUrl : item?.googleMapsUrl ?? booking?.googleMapsUrl;
+              const sameDayReturn = isBookingStart && isRentalReturn && !sharedRentalPlace;
               return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-has-time={time !== null} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
                 {time && <div className="timeline-time">{time}</div>}
                 <span className="timeline-marker" data-category={category} aria-hidden="true">
@@ -831,7 +837,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                   <div className="timeline-meta">
                     {!(booking?.kind === "STAY" && bookingEnd) && <span className="timeline-category" data-category={category}>{transportModeName || categoryLabel}</span>}
                     {bookingEnd && booking && <span className="booking-continuation-note"><CalendarDays size={14} aria-hidden="true" />{bookingEndLabel(booking.kind, thai)} <time dateTime={booking.endDate}>{bookingEnd}</time></span>}
-                    {(location || googleMapsUrl) && <p className="timeline-location"><MapPin size={14} aria-hidden="true" /><MapLink location={location ?? ""} googleMapsUrl={googleMapsUrl} locale={locale} /></p>}
+                    {(location || googleMapsUrl) && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{sameDayReturn && translate(thai, "plannerClient", "pickup")}<MapLink location={location ?? ""} googleMapsUrl={googleMapsUrl} locale={locale} /></p>}
+                    {sameDayReturn && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{translate(thai, "plannerClient", "return")} <MapLink location={rentalPlaces.dropoff.location ?? ""} googleMapsUrl={rentalPlaces.dropoff.googleMapsUrl} locale={locale} /></p>}
                     {showPeople && people.length > 0 && <div className="timeline-people"><TravelerAvatarStack travelers={people} size="small" /></div>}
                   </div>
                   {item?.category === "TRANSPORT" && (item.origin || item.destination) ? <p className="timeline-location"><Route size={14} />{item.origin && <MapLink location={item.origin} locale={locale} />}{item.origin && item.destination && <ArrowRight size={13} aria-hidden="true" />}{item.destination && <MapLink location={item.destination} locale={locale} />}</p> : null}
@@ -936,7 +943,9 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 const names = trip.travelers.filter(({ id }) => roomGuestIds.has(id));
                 const roomCostIds = new Set((booking.rooms ?? []).map(({ costId }) => costId));
                 const costs = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
-                const rentalAgreementDays = kind === "RENTAL" ? booking.billableDays : null;
+                const rentalPlaces = kind === "RENTAL" ? rentalEndpoints(booking) : null;
+                const rentalStops = rentalPlaces ? [rentalPlaces.pickup, rentalPlaces.dropoff] : [];
+                const rentalDays = rentalPlaces ? booking.billableDays ?? estimatedRentalDays(booking.startDate, booking.endDate, booking.startTime, booking.endTime) : null;
                 const extraDetails = Boolean(booking.links.length || booking.attachments.length || booking.notes || booking.imageUrl);
                 const endpoints = kind === "STAY"
                   ? [translate(thai, "plannerClient", "checkIn"), translate(thai, "plannerClient", "checkOut")]
@@ -968,7 +977,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                             <TravelerAvatarStack travelers={names} size="small" />
                           </span>}
                         </div>
-                        {(booking.location || booking.googleMapsUrl) && <span className="booking-row-location"><MapPin size={13} aria-hidden="true" /><MapLink location={booking.location ?? ""} googleMapsUrl={booking.googleMapsUrl} locale={locale} /></span>}
+                        {!rentalPlaces && (booking.location || booking.googleMapsUrl) && <span className="booking-row-location"><MapPin size={13} aria-hidden="true" /><MapLink location={booking.location ?? ""} googleMapsUrl={booking.googleMapsUrl} locale={locale} /></span>}
                       </div>
                     </div>
                     {canEdit && <div className="booking-row-actions">
@@ -989,7 +998,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                     </div>}
                   </div>
                   <div className="booking-row-schedule">
-                    <dl className={`booking-row-date-range${kind === "RENTAL" && rentalAgreementDays != null ? " booking-row-date-range-rental" : ""}`}>
+                    <dl className={`booking-row-date-range${rentalDays != null ? " booking-row-date-range-rental" : ""}`}>
                       {endpoints.map((label, index) => <div key={label}>
                         <dt className={duration && index === 1 ? "booking-row-date-label" : undefined}>
                           {label}
@@ -1000,13 +1009,14 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                             {formatDay(dates[index], locale, { month: "short", day: "numeric" })}
                           </time>
                           {kind !== "PASS" && times[index] && <time className="booking-row-time" dateTime={times[index] ?? undefined}>{times[index]}</time>}
+                          {rentalStops[index] && <MapLink className="booking-endpoint-link" location={rentalStops[index].location ?? ""} googleMapsUrl={rentalStops[index].googleMapsUrl} locale={locale} />}
                         </dd>
                       </div>)}
-                      {rentalAgreementDays != null && <div className="booking-row-agreement-item">
-                        <dt>{translate(thai, "plannerClient", "agreedDays")}</dt>
+                      {rentalDays != null && <div className="booking-row-agreement-item">
+                        <dt>{translate(thai, "plannerClient", booking.billableDays == null ? "estimatedDays" : "agreedDays")}</dt>
                         <dd className="booking-row-agreement">
                           <CalendarDays size={14} aria-hidden="true" />
-                          <span>{translate(locale, "plannerClient", rentalAgreementDays === 1 ? "dayCountOne" : "dayCountMany", { count: rentalAgreementDays })}</span>
+                          <span>{translate(locale, "plannerClient", rentalDays === 1 ? "dayCountOne" : "dayCountMany", { count: rentalDays })}</span>
                         </dd>
                       </div>}
                     </dl>

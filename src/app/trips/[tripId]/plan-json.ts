@@ -24,6 +24,7 @@ export function exportTripPlan(trip: TripRecord) {
     bookings: trip.bookings.map((booking) => ({
       id: booking.id, kind: booking.kind, icon: booking.icon, status: booking.status, title: booking.title,
       vendor: booking.vendor, location: booking.location, googleMapsUrl: booking.googleMapsUrl, imageUrl: booking.imageUrl,
+      returnLocation: booking.returnLocation, returnGoogleMapsUrl: booking.returnGoogleMapsUrl,
       startDate: booking.startDate, endDate: booking.endDate, startTime: booking.startTime, endTime: booking.endTime,
       billableDays: booking.billableDays, notes: booking.notes, travelers: booking.travelerIds, links: exportLinks(booking.links), attachments: exportAttachments(booking.attachments),
     })),

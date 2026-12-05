@@ -318,6 +318,8 @@ model Booking {
   vendor         String?
   location       String?
   googleMapsUrl  String?
+  returnLocation String?
+  returnGoogleMapsUrl String?
   imageUrl       String?
   startDate      DateTime          @db.Date
   endDate        DateTime          @db.Date
