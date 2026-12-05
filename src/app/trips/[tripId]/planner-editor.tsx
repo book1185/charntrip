@@ -2,7 +2,7 @@
 
 import { getMessages, translate } from "@/lib/messages";
 import { cloneElement, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
-import { BedDouble, CalendarDays, CarFront, ChevronDown, Clock, Globe2, Link2, MapPin, MapPinned, Palette, Paperclip, Plus, Ticket, Trash2, Users, Wallet, X, type LucideIcon } from "lucide-react";
+import { BedDouble, CalendarDays, CarFront, ChevronDown, Clock, ExternalLink, Globe2, Link2, MapPin, MapPinned, Palette, Paperclip, Plus, Ticket, Trash2, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { BookingIconGlyph } from "@/components/booking-icon";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +19,7 @@ import { DEFAULT_TRIP_CURRENCY, parseCurrency } from "@/lib/currency";
 import { bookingIconGroups, defaultBookingIcon, type BookingIcon, type BookingKind } from "@/lib/booking-icons";
 import { addCalendarDays, dayOffset, parseDateKey } from "@/lib/trip-dates";
 import { estimatedRentalDays } from "@/lib/rental-booking";
+import { googleMapsSearchUrl, normalizeGoogleMapsUrl } from "@/lib/google-maps";
 import { cn } from "@/lib/utils";
 import { localizeUserMessage } from "@/lib/localize-message";
 import { isPrivateTripImageUrl } from "@/lib/resource-urls";
@@ -234,6 +235,22 @@ function RentalPlaceField({ name, label, value, onChange, places, locale, disabl
   </>;
 }
 
+function RentalMapInput({ location, locale, value, ...props }: InputHTMLAttributes<HTMLInputElement> & {
+  location: string;
+  locale: string;
+  value: string;
+}) {
+  const href = value.trim() ? normalizeGoogleMapsUrl(value) : location.trim() ? googleMapsSearchUrl(location) : null;
+  const openLabel = translate(locale, "mapLink", "openGoogleMaps");
+  return <div className="rental-map-input">
+    <FieldInput {...props} value={value} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+      maxLength={1000} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} />
+    {href && <Button asChild variant="outline" size="icon">
+      <a href={href} target="_blank" rel="noreferrer" aria-label={openLabel} title={openLabel}><ExternalLink aria-hidden="true" /></a>
+    </Button>}
+  </div>;
+}
+
 function Message({ children }: { children: ReactNode }) {
   return <p className="editor-message" role="alert">{children}</p>;
 }
@@ -300,6 +317,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const [bookingTimes, setBookingTimes] = useState({ start: "", end: "" });
   const [bookingLocation, setBookingLocation] = useState("");
   const [returnLocation, setReturnLocation] = useState("");
+  const [pickupMapsUrl, setPickupMapsUrl] = useState("");
+  const [returnMapsUrl, setReturnMapsUrl] = useState("");
   const [sameReturnLocation, setSameReturnLocation] = useState(true);
   const [bookingIcon, setBookingIcon] = useState<BookingIcon>("BED_DOUBLE");
   const [costScope, setCostScope] = useState("SHARED");
@@ -360,6 +379,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       setBookingTimes({ start: editor.booking?.startTime ?? "", end: editor.booking?.endTime ?? "" });
       setBookingLocation(editor.booking?.location ?? "");
       setReturnLocation(editor.booking?.returnLocation ?? "");
+      setPickupMapsUrl(editor.booking?.googleMapsUrl ?? "");
+      setReturnMapsUrl(editor.booking?.returnGoogleMapsUrl ?? "");
       setSameReturnLocation(!editor.booking?.returnLocation && !editor.booking?.returnGoogleMapsUrl);
       setBookingKind(kind);
       setBookingIcon(editor.booking?.icon ?? defaultBookingIcon(kind));
@@ -834,6 +855,10 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               <h3 id={`${formId}-pickup`}><MapPin aria-hidden="true" />{translate(locale, "plannerClient", "pickup")}</h3>
               <RentalPlaceField name="location" label={translate(locale, "plannerEditor", "pickupLocation")} value={bookingLocation}
                 onChange={setBookingLocation} places={rentalPlaces} locale={locale} disabled={!canEdit} />
+              <Field label={translate(locale, "plannerEditor", "pickupMapsLink")} error={fieldErrors.googleMapsUrl}>
+                <RentalMapInput name="googleMapsUrl" location={bookingLocation} locale={locale} value={pickupMapsUrl}
+                  onChange={(event) => setPickupMapsUrl(event.target.value)} disabled={!canEdit} />
+              </Field>
               <div className="rental-date-time">
                 <Field label={translate(locale, "plannerEditor", "pickupDate")} error={fieldErrors.startDate}><FieldInput name="startDate" type="date" required value={bookingDates.start} onChange={(event) => changeBookingStart(event.target.value)} disabled={!canEdit} /></Field>
                 <Field label={translate(locale, "plannerEditor", "pickupTime")} error={fieldErrors.startTime}><ClearableDateTimeInput name="startTime" type="time" value={bookingTimes.start} onValueChange={(start) => setBookingTimes((times) => ({ ...times, start }))} locale={locale} disabled={!canEdit} /></Field>
@@ -848,11 +873,17 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
                 }} />
                 <span>{translate(locale, "plannerEditor", "returnToPickup")}</span>
               </label>
-              {!sameReturnLocation && <RentalPlaceField name="returnLocation" label={translate(locale, "plannerEditor", "returnLocation")}
-                value={returnLocation} onChange={(value) => {
-                  setReturnLocation(value);
-                  if (fieldErrors.returnLocation) setFieldErrors({ ...fieldErrors, returnLocation: "" });
-                }} places={rentalPlaces} locale={locale} disabled={!canEdit} error={fieldErrors.returnLocation} />}
+              {!sameReturnLocation && <>
+                <RentalPlaceField name="returnLocation" label={translate(locale, "plannerEditor", "returnLocation")}
+                  value={returnLocation} onChange={(value) => {
+                    setReturnLocation(value);
+                    if (fieldErrors.returnLocation) setFieldErrors({ ...fieldErrors, returnLocation: "" });
+                  }} places={rentalPlaces} locale={locale} disabled={!canEdit} error={fieldErrors.returnLocation} />
+                <Field label={translate(locale, "plannerEditor", "returnMapsLink")} error={fieldErrors.returnGoogleMapsUrl}>
+                  <RentalMapInput name="returnGoogleMapsUrl" location={returnLocation} locale={locale} value={returnMapsUrl}
+                    onChange={(event) => setReturnMapsUrl(event.target.value)} disabled={!canEdit} />
+                </Field>
+              </>}
               <div className="rental-date-time">
                 <Field label={translate(locale, "plannerEditor", "returnDate")} error={fieldErrors.endDate}><FieldInput name="endDate" type="date" required min={bookingDates.start || undefined} value={bookingDates.end} onChange={(event) => setBookingDates((dates) => ({ ...dates, end: event.target.value }))} disabled={!canEdit} /></Field>
                 <Field label={translate(locale, "plannerEditor", "returnTime")} error={fieldErrors.endTime}><ClearableDateTimeInput name="endTime" type="time" value={bookingTimes.end} onValueChange={(end) => setBookingTimes((times) => ({ ...times, end }))} locale={locale} disabled={!canEdit} /></Field>
@@ -883,14 +914,12 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
                 <Field label={translate(locale, "plannerEditor", "checkoutTime")} error={fieldErrors.endTime}><ClearableDateTimeInput name="endTime" type="time" value={bookingTimes.end} onValueChange={(end) => setBookingTimes((times) => ({ ...times, end }))} locale={locale} disabled={!canEdit} /></Field>
               </div>
             </EditorSection>}
-            <EditorSection title={translate(locale, "plannerEditor", rental ? "rentalProviderAndMaps" : "placeProvider")} icon={MapPin} open={Boolean(fieldErrors.googleMapsUrl || fieldErrors.returnGoogleMapsUrl || fieldErrors.billableDays) || undefined}>
-              <div className="form-row">
-                {!rental && <Field label={translate(locale, "plannerEditor", "location")}><FieldInput name="location" maxLength={160} value={bookingLocation} onChange={(event) => setBookingLocation(event.target.value)} placeholder={translate(locale, "plannerEditor", "placeNameOrAddress")} disabled={!canEdit} /></Field>}
-                <Field label={translate(locale, "plannerEditor", rental ? "pickupMapsLink" : "googleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} defaultValue={editor.booking?.googleMapsUrl ?? ""} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
-                {rental && <div hidden={sameReturnLocation}>
-                  <Field label={translate(locale, "plannerEditor", "returnMapsLink")} error={fieldErrors.returnGoogleMapsUrl}><FieldInput name="returnGoogleMapsUrl" type="url" maxLength={1000} defaultValue={editor.booking?.returnGoogleMapsUrl ?? ""} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit || sameReturnLocation} /></Field>
-                </div>}
-              </div>
+            <EditorSection title={translate(locale, "plannerEditor", rental ? "rentalProviderAndDays" : "placeProvider")} icon={rental ? CarFront : MapPin}
+              open={Boolean(rental ? fieldErrors.billableDays : fieldErrors.googleMapsUrl) || undefined}>
+              {!rental && <div className="form-row">
+                <Field label={translate(locale, "plannerEditor", "location")}><FieldInput name="location" maxLength={160} value={bookingLocation} onChange={(event) => setBookingLocation(event.target.value)} placeholder={translate(locale, "plannerEditor", "placeNameOrAddress")} disabled={!canEdit} /></Field>
+                <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} value={pickupMapsUrl} onChange={(event) => setPickupMapsUrl(event.target.value)} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              </div>}
               <Field label={translate(locale, "plannerEditor", "provider")}><FieldInput name="vendor" maxLength={120} defaultValue={editor.booking?.vendor ?? ""} placeholder={translate(locale, "plannerEditor", "hotelAirlineRentalCompany")} disabled={!canEdit} /></Field>
               {rental && <Field label={translate(locale, "plannerEditor", "agreedRentalDays")} error={fieldErrors.billableDays}><FieldInput name="billableDays" type="number" min="1" max="366" step="1" defaultValue={editor.booking?.billableDays ?? ""} placeholder={rentalDays?.toString()} disabled={!canEdit} /></Field>}
             </EditorSection>
