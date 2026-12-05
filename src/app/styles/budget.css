@@ -168,6 +168,11 @@
 .cost-price-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(94px, .42fr); gap: 10px; align-items: start; }
 .app-dialog .cost-form { gap: 10px; }
 .cost-form .editor-group { padding-top: 0; }
+.cost-form .cost-context-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+
+@media (max-width: 520px) {
+  .cost-form .cost-context-fields { grid-template-columns: minmax(0, 1fr); }
+}
 .cost-estimate-field { width: fit-content; margin: 0; }
 
 @media (max-width: 760px) {

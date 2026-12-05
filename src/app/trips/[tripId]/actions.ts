@@ -885,7 +885,7 @@ function splitCents(total: number, count: number) {
 
 export async function saveStayRoom(tripId: string, bookingId: string, input: {
   id?: string; title: string; startDate: string; endDate: string; travelerIds: string[];
-  price: string; priceBasis: string; currency: string;
+  price: string; priceBasis: string; currency: string; existingCostId?: string;
 }): Promise<ActionResult> {
   const access = await writableTrip(tripId);
   if ("error" in access) return { ok: false, error: access.error };
@@ -913,6 +913,15 @@ export async function saveStayRoom(tripId: string, bookingId: string, input: {
     if (existing?.costId && price.cents) return { ok: false, fieldErrors: { price: "price" } };
 
     let costId = existing?.costId ?? null;
+    if (input.existingCostId) {
+      if (costId || price.cents) return { ok: false, fieldErrors: { existingCost: "cost" } };
+      const savedCost = await tx.moneyEntry.findFirst({
+        where: { id: input.existingCostId, tripId, bookingId, room: null },
+        select: { id: true },
+      });
+      if (!savedCost) return { ok: false, fieldErrors: { existingCost: "cost" } };
+      costId = savedCost.id;
+    }
     if (price.cents && currency) {
       const amount = price.cents * (input.priceBasis === "nightly" ? nights : 1);
       if (amount > 99_999_999_999) return { ok: false, fieldErrors: { price: "price" } };

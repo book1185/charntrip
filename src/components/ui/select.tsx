@@ -29,7 +29,11 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
-      className={cn("inline-flex h-[var(--target)] w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 md:text-sm [&>span]:truncate", className)}
+      className={cn(
+        "inline-flex h-[var(--target)] w-full min-w-0 max-w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-start text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm [&>span]:min-w-0 [&>span]:truncate",
+        "disabled:h-auto disabled:min-h-[var(--target)] disabled:cursor-default disabled:py-2 disabled:opacity-50 disabled:[&>span]:whitespace-normal disabled:[&>span]:[overflow-wrap:anywhere]",
+        className,
+      )}
       {...props}
     >
       {children}
@@ -65,13 +69,13 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn("relative flex min-h-[var(--target)] cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-sm outline-none [overflow-wrap:anywhere] focus:bg-secondary focus:text-secondary-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-secondary-foreground data-[state=checked]:bg-secondary data-[state=checked]:text-secondary-foreground data-[disabled]:cursor-default data-[disabled]:pointer-events-none data-[disabled]:opacity-50", className)}
+      className={cn("relative flex min-h-[var(--target)] cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-sm outline-none [overflow-wrap:anywhere] [&>[data-slot=select-item-text]]:min-w-0 focus:bg-secondary focus:text-secondary-foreground data-[highlighted]:bg-secondary data-[highlighted]:text-secondary-foreground data-[state=checked]:bg-secondary data-[state=checked]:text-secondary-foreground data-[disabled]:cursor-default data-[disabled]:pointer-events-none data-[disabled]:opacity-50", className)}
       {...props}
     >
       <span className="absolute left-2 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator><Check aria-hidden="true" className="size-4" /></SelectPrimitive.ItemIndicator>
       </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <SelectPrimitive.ItemText data-slot="select-item-text">{children}</SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, CalendarDays, Plus, Trash2 } from "lucide-react";
+import { BedDouble, CalendarDays, Plus, Trash2, UsersRound } from "lucide-react";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { TravelerAvatarStack } from "@/components/traveler-avatar-stack";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/components/ui/toast";
 import { dayOffset } from "@/lib/trip-dates";
 import { removeStayRoom, saveStayRoom } from "./actions";
-import { formatMoney, toCents } from "./planner-money";
+import { formatMoney, statusName, toCents } from "./planner-money";
 import type { BookingRecord, BookingRoomRecord, MoneyEntryRecord, TripRecord } from "./types";
 
 export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
@@ -31,20 +31,29 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   const toast = useToast();
   const formId = useId();
   const currencyId = useId();
+  const costPickerId = useId();
   const options = useRef<HTMLDetailsElement>(null);
   const [draft, setDraft] = useState<BookingRoomRecord | "new" | null>(null);
   const [removing, setRemoving] = useState<BookingRoomRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [guestError, setGuestError] = useState("");
+  const [costError, setCostError] = useState("");
   const [guestIds, setGuestIds] = useState<string[]>([]);
+  const [title, setTitle] = useState("");
+  const [selectedCostId, setSelectedCostId] = useState("");
   const [dates, setDates] = useState({ start: "", end: "" });
   const [priceDraft, setPriceDraft] = useState("");
   const [priceBasis, setPriceBasis] = useState("total");
   const [currency, setCurrency] = useState(trip.currency);
   const rooms = booking.rooms ?? [];
+  const linkedCostIds = new Set(rooms.map(({ costId }) => costId));
+  const availableCosts = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !linkedCostIds.has(entry.id));
   const roomCost = (room: BookingRoomRecord) => trip.moneyEntries.find(({ id }) => id === room.costId);
   const room = draft && draft !== "new" ? draft : null;
   const existingCost = room && roomCost(room);
+  const usingSavedCost = Boolean(existingCost || selectedCostId);
+  const guestsRequired = copy("Select at least one traveler from this trip.", "เลือกผู้ร่วมทริปอย่างน้อย 1 คน");
   const date = (key: string) => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${key}T00:00:00Z`));
   const failed = copy("Couldn’t save the room. Try again.", "บันทึกห้องพักไม่ได้ ลองอีกครั้ง");
   const nights = dayOffset(new Date(dates.start || booking.startDate), new Date(dates.end || booking.endDate));
@@ -53,6 +62,10 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
 
   function open(value: BookingRoomRecord | "new") {
     setError("");
+    setGuestError("");
+    setCostError("");
+    setTitle(value === "new" ? "" : value.title);
+    setSelectedCostId("");
     setGuestIds(value === "new" ? (trip.travelers.length === 1 ? [trip.travelers[0].id] : []) : value.travelerIds);
     setDates(value === "new" ? { start: "", end: "" } : { start: value.startDate ?? "", end: value.endDate ?? "" });
     setPriceDraft("");
@@ -64,19 +77,33 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (!guestIds.length) {
+      setGuestError(guestsRequired);
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const read = (key: string) => String(form.get(key) ?? "");
     setBusy(true);
     setError("");
+    setGuestError("");
+    setCostError("");
     try {
       const result = await saveStayRoom(trip.id, booking.id, {
         id: room?.id, title: read("title"), startDate: read("startDate"), endDate: read("endDate"),
         travelerIds: guestIds, price: read("price"), priceBasis: read("priceBasis"), currency: read("currency"),
+        existingCostId: selectedCostId || undefined,
       });
       if (!result.ok) {
         if (result.fieldErrors?.dates && options.current) options.current.open = true;
+        if (result.fieldErrors?.guests) {
+          setGuestError(guestsRequired);
+          return;
+        }
+        if (result.fieldErrors?.existingCost) {
+          setCostError(copy("This cost is no longer available. Choose a different cost or enter a new price.", "เลือกค่าใช้จ่ายรายการอื่น หรือกรอกราคาใหม่"));
+          return;
+        }
         setError(result.fieldErrors?.dates ? copy("Choose at least one night within the hotel dates.", "เลือกอย่างน้อย 1 คืนภายในช่วงที่จองโรงแรม")
-          : result.fieldErrors?.guests ? copy("Select at least one traveler from this trip.", "เลือกผู้ร่วมทริปอย่างน้อย 1 คน")
           : result.fieldErrors?.price ? copy("Enter a valid room price and currency.", "กรอกราคาและสกุลเงินของห้องพักให้ถูกต้อง")
           : failed);
         return;
@@ -101,19 +128,25 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
       {rooms.map((entry) => {
         const guests = trip.travelers.filter(({ id }) => entry.travelerIds.includes(id));
         const cost = roomCost(entry);
+        const status = cost && (cost.scope === "REFERENCE" ? "REFERENCE" : cost.stage === "ESTIMATE" ? "ESTIMATE" : cost.paymentStatus);
         const start = entry.startDate ?? booking.startDate;
         const end = entry.endDate ?? booking.endDate;
         const nights = dayOffset(new Date(start), new Date(end));
         return <li className="stay-room-row" key={entry.id}>
           <div className="stay-room-copy">
-            {canEdit ? <Button variant="ghost" className="stay-room-name" type="button" onClick={() => open(entry)}>{entry.title}</Button> : <strong>{entry.title}</strong>}
+            <strong className="stay-room-name">{entry.title}</strong>
             <span>{date(start)} – {date(end)} · {thai ? `${nights} คืน` : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>
             <div className="stay-room-guests"><TravelerAvatarStack travelers={guests} size="small" /><span>{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span></div>
+            {canEdit && <Button variant="ghost" className="stay-room-edit" type="button" onClick={() => open(entry)}
+              aria-label={`${copy("Edit room and guests", "แก้ไขห้องและผู้เข้าพัก")}: ${entry.title}`}>
+              <UsersRound aria-hidden="true" />{guests.length ? copy("Edit room and guests", "แก้ไขห้องและผู้เข้าพัก") : copy("Assign guests", "เลือกผู้เข้าพัก")}
+            </Button>}
           </div>
           <div className="stay-room-price">
             {cost && (canEdit && onEditCost ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${entry.title}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
               : <strong>{formatMoney(toCents(cost.amount), cost.currency, locale)}</strong>)}
             {!cost && <span>{copy("No price yet", "ยังไม่มีราคา")}</span>}
+            {status && <span className={`cost-state cost-state--${status.toLowerCase()}`}>{statusName(status, locale)}</span>}
             {Boolean(cost?.shares.length) && <span className="stay-room-split-label">{copy("Room cost split", "ส่วนแบ่งค่าห้อง")}</span>}
             {cost?.shares.map((share) => <span className="stay-room-share" key={share.travelerId}>
               <span>{share.travelerName}</span>
@@ -128,16 +161,37 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
         description={booking.title} icon={<BedDouble />} closeDisabled={busy}>
         <div className="app-dialog-body">
           <form id={formId} className="planner-form" onSubmit={submit}>
-            <label className="planner-field">{copy("Room name or type", "ชื่อหรือประเภทห้อง")}<Input name="title" required maxLength={140} defaultValue={room?.title} placeholder={copy("Twin room", "ห้องเตียงคู่")} disabled={busy} /></label>
+            {!existingCost && availableCosts.length > 0 && <div className="planner-field">
+              <label htmlFor={costPickerId}>{copy("Use a saved booking cost", "ใช้ค่าใช้จ่ายที่บันทึกไว้")}</label>
+              <Select value={selectedCostId || "none"} disabled={busy} onValueChange={(value) => {
+                const cost = availableCosts.find(({ id }) => id === value);
+                const previousCost = availableCosts.find(({ id }) => id === selectedCostId);
+                if (!title.trim() || title === previousCost?.title) setTitle(cost?.title ?? "");
+                setSelectedCostId(cost?.id ?? "");
+                setCostError("");
+              }}>
+                <SelectTrigger id={costPickerId} aria-invalid={Boolean(costError)}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{copy("Enter a price or leave it blank", "กรอกราคาเองหรือเว้นว่าง")}</SelectItem>
+                  {availableCosts.map((cost) => <SelectItem key={cost.id} value={cost.id}>{cost.title} · {formatMoney(toCents(cost.amount), cost.currency, locale)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {costError && <p role="alert" className="text-destructive">{costError}</p>}
+            </div>}
+            <label className="planner-field">{copy("Room name or type", "ชื่อหรือประเภทห้อง")}<Input name="title" required maxLength={140} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={copy("Twin room", "ห้องเตียงคู่")} disabled={busy} /></label>
             <fieldset className="stay-room-guest-picker">
-              <legend>{copy("Who’s in this room?", "ใครพักห้องนี้")}</legend>
-              {trip.travelers.map((person) => <label className="check-row" key={person.id}>
-                <Checkbox checked={guestIds.includes(person.id)} disabled={busy} onCheckedChange={(checked) => setGuestIds((ids) => checked === true ? [...ids, person.id] : ids.filter((id) => id !== person.id))} />
-                <span>{person.name}</span>
-              </label>)}
+              <legend>{copy("Room guests", "ผู้เข้าพัก")}</legend>
+              {trip.travelers.map((person) => <div className="stay-room-guest-option" key={person.id}>
+                <Checkbox id={`${formId}-${person.id}`} checked={guestIds.includes(person.id)} disabled={busy} onCheckedChange={(checked) => {
+                  setGuestError("");
+                  setGuestIds((ids) => checked === true ? [...new Set([...ids, person.id])] : ids.filter((id) => id !== person.id));
+                }} />
+                <label htmlFor={`${formId}-${person.id}`}>{person.name}</label>
+              </div>)}
               {!trip.travelers.length && <small>{copy("Add people in Travelers first.", "เพิ่มรายชื่อในเมนูผู้ร่วมทริปก่อน")}</small>}
+              {guestError && <p role="alert" className="text-destructive">{guestError}</p>}
             </fieldset>
-            {existingCost ? <p className="field-hint">{copy("Edit the price or shares in Budget. Guest changes leave saved shares as entered.", "แก้ราคาและส่วนแบ่งได้ในงบประมาณ การเปลี่ยนผู้เข้าพักจะไม่แก้ส่วนแบ่งที่บันทึกไว้")}</p> : <>
+            {usingSavedCost ? <p className="field-hint">{copy("Manage the saved price and split in Budget.", "จัดการราคาและส่วนแบ่งที่บันทึกไว้ในงบประมาณ")}</p> : <>
               <div className="stay-room-price-entry">
                 <label className="planner-field">
                   {priceBasis === "nightly" ? copy("Price per night", "ราคาต่อคืน") : copy("Room total", "ค่าห้องรวม")}
@@ -158,7 +212,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
             <details ref={options} className="stay-room-dates" open={room?.startDate || room?.endDate ? true : undefined}>
               <summary>
                 <CalendarDays size={16} aria-hidden="true" />
-                <span>{existingCost ? copy("Room dates", "วันที่เข้าพัก") : copy("Dates and price options", "วันที่เข้าพักและตัวเลือกราคา")}
+                <span>{usingSavedCost ? copy("Room dates", "วันที่เข้าพัก") : copy("Dates and price options", "วันที่เข้าพักและตัวเลือกราคา")}
                   <small>{date(dates.start || booking.startDate)} – {date(dates.end || booking.endDate)}</small>
                 </span>
               </summary>
@@ -167,7 +221,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
                 <label className="planner-field">{copy("Checkout", "เช็กเอาต์")}<Input name="endDate" type="date" min={booking.startDate} max={booking.endDate} value={dates.end} onChange={(event) => setDates({ ...dates, end: event.target.value })} disabled={busy} /></label>
               </div>
               <small>{copy("Leave blank to use the hotel dates.", "เว้นว่างเพื่อใช้วันที่จองโรงแรม")}</small>
-              {!existingCost && <div className="stay-room-price-fields">
+              {!usingSavedCost && <div className="stay-room-price-fields">
                 <label className="planner-field">{copy("Price basis", "วิธีคิดราคา")}
                   <Select name="priceBasis" value={priceBasis} onValueChange={setPriceBasis} disabled={busy}>
                     <SelectTrigger aria-label={copy("Price basis", "วิธีคิดราคา")}><SelectValue /></SelectTrigger>
@@ -182,7 +236,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
         <div className="app-dialog-footer">
           {room && <Button type="button" variant="ghost" disabled={busy} onClick={() => setRemoving(room)}><Trash2 />{copy("Remove room", "นำห้องออก")}</Button>}
           <DialogClose asChild><Button type="button" variant="outline" disabled={busy}>{copy("Cancel", "ยกเลิก")}</Button></DialogClose>
-          <Button form={formId} type="submit" disabled={busy || guestIds.length === 0}>{busy ? copy("Saving…", "กำลังบันทึก…") : copy("Save room", "บันทึกห้องพัก")}</Button>
+          <Button form={formId} type="submit" disabled={busy || trip.travelers.length === 0}>{busy ? copy("Saving…", "กำลังบันทึก…") : copy("Save room", "บันทึกห้องพัก")}</Button>
         </div>
       </AppDialog>}
     </Dialog>

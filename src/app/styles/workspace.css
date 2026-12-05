@@ -289,7 +289,7 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
 .empty-trips h2 { font-size: 18px; font-weight: 620; letter-spacing: -.02em; }
 .empty-trips p { max-width: 58ch; margin-top: 5px; color: var(--muted-foreground); font-size: 14px; line-height: 1.55; }
 .trip-create-form { display: grid; gap: 16px; }
-.app-field { display: grid; min-width: 0; gap: 6px; color: var(--foreground); font-size: 14px; font-weight: 550; }
+.app-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; gap: 6px; color: var(--foreground); font-size: 14px; font-weight: 550; }
 .app-field :is(input, select) { font-weight: 400; }
 .app-field small { color: var(--muted-foreground); font-size: 12px; font-weight: 400; }
 

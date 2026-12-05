@@ -1009,7 +1009,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
                 <Checkbox checked={costStage === "ESTIMATE"} disabled={!canEdit} onCheckedChange={(checked) => setCostStage(checked === true ? "ESTIMATE" : "ACTUAL")} />
                 <span>{translate(locale, "plannerEditor", "thisIsAnEstimate")}</span>
               </label>
-              <div className="form-row">
+              <div className="form-row cost-context-fields">
                 <Field label={translate(locale, "plannerEditor", "category")}><FieldSelect locale={locale} name="category" defaultValue={editor.entry?.category ?? "OTHER"} disabled={!canEdit}>{moneyCategoryValues.map((itemValue) => <SelectItem key={itemValue} value={itemValue}>{optionLabels.moneyCategories[itemValue]}</SelectItem>)}</FieldSelect></Field>
                 <Field label={translate(locale, "plannerEditor", "connectedTo")} error={fieldErrors.context}><FieldSelect locale={locale} value={moneyContext} onValueChange={(nextContext) => { setMoneyContext(nextContext); if (nextContext === "trip" && followsContext) changeCostMethod("UNASSIGNED"); }} disabled={!canEdit || isRoomCost}>
                   <SelectItem value="trip">{translate(locale, "plannerEditor", "tripWideCost")}</SelectItem>
