@@ -13,10 +13,11 @@ const geistSans = localFont({
 
 const kanit = localFont({
   src: [
+    // Map Thai glyphs one file weight lighter than CSS so mixed Geist/Kanit text feels balanced.
     { path: "./fonts/Kanit-Regular.ttf", weight: "400" },
-    { path: "./fonts/Kanit-Medium.ttf", weight: "500" },
-    { path: "./fonts/Kanit-SemiBold.ttf", weight: "600" },
-    { path: "./fonts/Kanit-Bold.ttf", weight: "700" },
+    { path: "./fonts/Kanit-Regular.ttf", weight: "500" },
+    { path: "./fonts/Kanit-Medium.ttf", weight: "600" },
+    { path: "./fonts/Kanit-SemiBold.ttf", weight: "700" },
   ],
   variable: "--font-kanit",
   display: "swap",

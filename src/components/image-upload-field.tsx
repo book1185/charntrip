@@ -16,11 +16,12 @@ type Props = Pick<InputHTMLAttributes<HTMLInputElement>, "id" | "aria-invalid" |
   defaultValue: string;
   locale?: string;
   disabled?: boolean;
+  uploadOnly?: boolean;
 };
 
 type UploadTicket = { imageUrl: string; uploadUrl: string };
 
-export function ImageUploadField({ tripId, name, defaultValue, locale = "en", disabled = false, id, ...inputAccessibility }: Props) {
+export function ImageUploadField({ tripId, name, defaultValue, locale = "en", disabled = false, uploadOnly = false, id, ...inputAccessibility }: Props) {
   const thai = locale === "th";
   const fileInput = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
@@ -75,7 +76,9 @@ export function ImageUploadField({ tripId, name, defaultValue, locale = "en", di
   }
 
   return <div className="image-upload-field">
-    <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : (translate(thai, "imageUploadField", "imageUrl"))} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />
+    {uploadOnly
+      ? <input type="hidden" name={name} value={value} disabled={disabled} />
+      : <Input className="planner-input" id={id} name={name} type="text" inputMode="url" aria-label={id ? undefined : (translate(thai, "imageUploadField", "imageUrl"))} {...inputAccessibility} maxLength={1000} value={value} onChange={(event) => { setValue(event.target.value); setError(""); }} placeholder="https://…" disabled={disabled || uploading} />}
     <div className="image-upload-actions">
       <Input ref={fileInput} className="image-upload-native-input" type="file" accept="image/avif,image/gif,image/jpeg,image/png,image/webp" aria-label={translate(thai, "imageUploadField", "chooseAnImage")} disabled={disabled || uploading} onChange={(event) => {
         const file = event.currentTarget.files?.[0];

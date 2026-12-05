@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ClearableDateTimeInput } from "@/components/clearable-date-time-input";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { addCalendarDays, parseDateKey } from "@/lib/trip-dates";
 import { localizeUserMessage } from "@/lib/localize-message";
@@ -237,7 +238,7 @@ export function AiPlanner({ trip, locale, onClose }: { trip: TripRecord | null; 
               {edit === key && <div className="ai-plan-stop-editor">
                 <label className="app-field"><span>{translate(locale, "aiPlanner", "stopName")}</span><Input value={stop.title} maxLength={140} onChange={e => updateStop(d, s, { title: e.target.value })} /></label>
                 <div className="app-field"><label id={`category-${key}`}>{translate(locale, "aiPlanner", "category")}</label><Select value={stop.category} onValueChange={category => updateStop(d, s, { category })}><SelectTrigger aria-labelledby={`category-${key}`}><SelectValue /></SelectTrigger><SelectContent>{aiCategories.map(category => <SelectItem key={category} value={category}>{getMessages(locale).copy.aiPlanner.aiCategories[category]}</SelectItem>)}</SelectContent></Select></div>
-                <div className="ai-plan-fields">{(["startTime", "endTime"] as const).map((field, i) => <label key={field} className="app-field"><span>{i ? translate(locale, "aiPlanner", "endTime") : translate(locale, "aiPlanner", "startTime")}</span><Input type="time" value={stop[field]} onChange={e => updateStop(d, s, { [field]: e.target.value })} /></label>)}</div>
+                <div className="ai-plan-fields">{(["startTime", "endTime"] as const).map((field, i) => <label key={field} className="app-field"><span>{i ? translate(locale, "aiPlanner", "endTime") : translate(locale, "aiPlanner", "startTime")}</span><ClearableDateTimeInput type="time" value={stop[field]} onValueChange={value => updateStop(d, s, { [field]: value })} locale={locale} /></label>)}</div>
                 <label className="app-field"><span>{translate(locale, "aiPlanner", "location")}</span><Input value={stop.location} maxLength={200} onChange={e => updateStop(d, s, { location: e.target.value })} /></label>
                 <label className="app-field"><span>{translate(locale, "aiPlanner", "notes")}</span><textarea value={stop.notes} maxLength={5000} rows={3} onChange={e => updateStop(d, s, { notes: e.target.value })} /></label>
                 <label className="app-field"><span>{translate(locale, "aiPlanner", "googleMapsLink")}</span><Input type="url" value={stop.googleMapsUrl} onChange={e => updateStop(d, s, { googleMapsUrl: e.target.value })} /></label>

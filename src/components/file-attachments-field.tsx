@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { isTripImageType, MAX_TRIP_FILE_BYTES, tripFileContentType, TRIP_FILE_ACCEPT, TRIP_FILE_TYPES, TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
+import { decodeResourceLabel, inferResourceUrlKind, resourceDisplayLabel, resourceUrlHasFileExtension, type ResourceUrlKind } from "@/lib/resource-urls";
 import type { AttachmentRecord, LinkRecord } from "@/app/trips/[tripId]/types";
 
 type DraftAttachment = AttachmentRecord & { staged?: boolean; previewUrl?: string };
@@ -294,7 +295,7 @@ function savedFileResource({ fileName, name, url, contentType, sizeBytes }: Atta
   return { key: fileName, name, url, contentType, sizeBytes };
 }
 
-function linkedFileResource(url: string, key: string, label?: string): FileResource {
+function linkedFileResource(url: string, key: string, label?: string, kind: ResourceUrlKind = "auto"): FileResource {
   let fileName = "";
   try {
     const path = new URL(url, "https://example.invalid").pathname;
@@ -302,7 +303,10 @@ function linkedFileResource(url: string, key: string, label?: string): FileResou
   } catch {
     // Keep the saved link available even when its path cannot supply a filename.
   }
-  const contentType = fileName.includes(".") ? tripFileContentType({ name: fileName, type: "" }) : "";
+  let contentType = fileName.includes(".") ? tripFileContentType({ name: fileName, type: "" }) : "";
+  if (kind === "photo") contentType = contentType && isTripImageType(contentType) ? contentType : "image/jpeg";
+  else if (kind === "pdf") contentType = "application/pdf";
+  else if (kind === "link") contentType = "";
   return { key, name: label || fileName, url, contentType };
 }
 
@@ -414,14 +418,30 @@ export function TimelineResources({ attachments, imageUrl, links, thai }: {
   // Attachments even when that file is itself an image.
   const resources = attachments.map(savedFileResource);
   const webLinks: LinkRecord[] = [];
-  for (const link of links) {
-    const resource = linkedFileResource(link.url, `link-${link.id}`, link.label);
-    if (!resource.contentType) webLinks.push(link);
-    else resources.push(resource);
+  const photos: FileResource[] = [];
+
+  function addResource(resource: FileResource, kind: ResourceUrlKind, id: string, label: string) {
+    if (kind === "photo" || isTripImageType(resource.contentType)) photos.push(resource);
+    else if (resource.contentType) resources.push(resource);
+    else webLinks.push({ id, url: resource.url, label: label || resource.name });
   }
 
-  // Image attachments stay in the file list instead of becoming gallery tiles.
-  const photos = imageUrl ? [linkedFileResource(imageUrl, "cover")] : [];
+  if (imageUrl) {
+    const detected = inferResourceUrlKind(imageUrl);
+    const kind = detected === "auto" && !resourceUrlHasFileExtension(imageUrl) ? "photo" : detected;
+    const resource = linkedFileResource(imageUrl, "cover", undefined, kind);
+    addResource(resource, kind, "cover", resource.name);
+  }
+
+  for (const link of links) {
+    const decoded = decodeResourceLabel(link.label);
+    const kind = decoded.kind === "auto" ? inferResourceUrlKind(link.url) : decoded.kind;
+    const label = resourceDisplayLabel(link.label, link.url);
+    const resource = linkedFileResource(link.url, `link-${link.id}`, label, kind);
+    addResource(resource, kind, link.id, label);
+  }
+
+  // Uploaded image attachments stay in the file list instead of becoming gallery tiles.
   const files = resources;
   const formats = [...new Set(files.map(({ contentType }) => attachmentFormat(contentType)))];
   const extraFormats = formats.length - 3;

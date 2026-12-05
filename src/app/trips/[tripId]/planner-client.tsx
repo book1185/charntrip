@@ -21,7 +21,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
-import { AttachedFiles, TimelineResources } from "@/components/file-attachments-field";
+import { TimelineResources } from "@/components/file-attachments-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { addCalendarDays, dayOffset, formatTripRange } from "@/lib/trip-dates";
 import { stopDurationMinutes } from "@/lib/stop-timing";
@@ -37,6 +37,7 @@ import { PlannerEditor } from "./planner-editor";
 import { TripDatesDialog } from "./trip-dates-dialog";
 import { MotionBoundary } from "@/components/motion-boundary";
 import { localizeUserMessage } from "@/lib/localize-message";
+import { firstPhotoUrl } from "@/lib/resource-urls";
 import type { BookingRecord, DayRecord, EditorState, ItemRecord, MoneyEntryRecord, TripRecord } from "./types";
 
 type Props = {
@@ -936,7 +937,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 const roomCostIds = new Set((booking.rooms ?? []).map(({ costId }) => costId));
                 const costs = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
                 const rentalAgreementDays = kind === "RENTAL" ? booking.billableDays : null;
-                const extraDetails = Boolean(booking.links.length || booking.attachments.length || booking.notes);
+                const extraDetails = Boolean(booking.links.length || booking.attachments.length || booking.notes || booking.imageUrl);
                 const endpoints = kind === "STAY"
                   ? [translate(thai, "plannerClient", "checkIn"), translate(thai, "plannerClient", "checkOut")]
                   : kind === "RENTAL"
@@ -944,6 +945,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                     : [translate(thai, "plannerClient", "validFrom"), translate(thai, "plannerClient", "validThrough")];
                 const dates = [booking.startDate, booking.endDate];
                 const times = [booking.startTime, booking.endTime];
+                const bookingPhotoUrl = firstPhotoUrl(booking.imageUrl, booking.links);
                 const duration = kind === "STAY"
                   ? translate(locale, "plannerClient", span === 1 ? "nightCountOne" : "nightCountMany", { count: span })
                   : kind === "PASS"
@@ -953,8 +955,8 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 return <article className="booking-row" id={`planner-booking-${booking.id}`} tabIndex={-1} key={booking.id}>
                   <div className="booking-row-header">
                     <div className="booking-row-identity">
-                      {booking.imageUrl
-                        ? <ImageFallback src={booking.imageUrl} alt="" className="booking-row-image" />
+                      {bookingPhotoUrl
+                        ? <ImageFallback src={bookingPhotoUrl} alt="" className="booking-row-image" />
                         : <span className="booking-row-kind" data-kind={booking.kind}><BookingIconGlyph icon={booking.icon} size={18} /></span>}
                       <div className="booking-row-copy">
                         <h4>{booking.title}</h4>
@@ -1032,8 +1034,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                   </div>}
                   {extraDetails && <details className="booking-row-extra">
                       <summary>{translate(thai, "plannerClient", "bookingDetails")} <ChevronDown size={14} aria-hidden="true" /></summary>
-                      {booking.links.length > 0 && <div className="booking-documents">{booking.links.map((link) => <a className="inline-action-link" key={link.id} href={link.url} target="_blank" rel="noreferrer"><span>{link.label}</span><ExternalLink size={13} aria-hidden="true" /></a>)}</div>}
-                      {booking.attachments.length > 0 && <AttachedFiles attachments={booking.attachments} />}
+                      {(booking.links.length > 0 || booking.attachments.length > 0 || booking.imageUrl) && <TimelineResources attachments={booking.attachments} imageUrl={booking.imageUrl} links={booking.links} thai={thai} />}
                       {booking.notes && <p className="booking-notes">{booking.notes}</p>}
                     </details>}
                 </article>;

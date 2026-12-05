@@ -13,14 +13,15 @@ export function readerTrip(trip: TripRecord, options: { token?: string; includeC
     if (!url || !options.token) return url;
     const prefix = `/api/trips/${encodeURIComponent(trip.id)}/`;
     if (url.startsWith(prefix)) return `/share/${options.token}/assets/${url.slice(prefix.length)}`;
-    return /^https?:\/\//.test(url) ? url : null;
+    return /^https?:\/\//.test(url) || (url.startsWith("/") && !url.startsWith("//")) ? url : null;
   };
   const attachments = (rows: TripRecord['attachments']) => options.includeAttachments ? rows.map(row => ({ ...row, url: resource(row.url) ?? "" })) : [];
+  const links = (rows: TripRecord['bookings'][number]['links']) => rows.map(row => ({ ...row, url: resource(row.url) ?? "" }));
   return {
     ...trip, coverImageUrl: resource(trip.coverImageUrl), attachments: attachments(trip.attachments),
     travelers: trip.travelers.map(row => ({ ...row, email: null })),
-    days: trip.days.map(day => ({ ...day, items: day.items.map(item => ({ ...item, imageUrl: resource(item.imageUrl), attachments: attachments(item.attachments) })) })),
-    bookings: trip.bookings.filter(row => row.status === "ACTIVE").map(row => ({ ...row, rooms: undefined, imageUrl: resource(row.imageUrl), attachments: attachments(row.attachments) })),
+    days: trip.days.map(day => ({ ...day, items: day.items.map(item => ({ ...item, imageUrl: resource(item.imageUrl), links: links(item.links), attachments: attachments(item.attachments) })) })),
+    bookings: trip.bookings.filter(row => row.status === "ACTIVE").map(row => ({ ...row, rooms: undefined, imageUrl: resource(row.imageUrl), links: links(row.links), attachments: attachments(row.attachments) })),
     moneyEntries: options.includeCosts ? trip.moneyEntries.map(row => ({ ...row, payerId: null, payerName: null, shares: [], payments: [], attachments: attachments(row.attachments) })) : [],
   };
 }

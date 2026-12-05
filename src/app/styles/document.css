@@ -278,6 +278,7 @@
 }
 .document-photo-figure { margin: var(--space-3) 0 0; break-inside: avoid; }
 .document-photo-link { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }
+.document-resource-photo { display: inline-block; max-width: 100%; vertical-align: top; break-inside: avoid; }
 .document-stop-photo {
   display: block;
   width: auto;

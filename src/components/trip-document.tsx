@@ -4,6 +4,7 @@ import type { AttachmentRecord, BookingRecord, LinkRecord, TripRecord } from "@/
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
+import { decodeResourceLabel, inferResourceUrlKind, resourceDisplayLabel } from "@/lib/resource-urls";
 
 function safeHref(value: string | null) {
   return value && /^(https?:\/\/|\/(?![\\/]))/.test(value) ? value : undefined;
@@ -33,11 +34,20 @@ function Resources({ links = [], attachments = [] }: { links?: LinkRecord[]; att
 
   return (
     <div className="document-resources">
-      {links.map(link => (
-        <a className="inline-action-link document-action" key={link.id} href={safeHref(link.url)} target="_blank" rel="noopener noreferrer">
-          <span>{link.label}</span><ExternalLink className="document-action-end" size={13} aria-hidden="true" />
-        </a>
-      ))}
+      {links.map(link => {
+        const decoded = decodeResourceLabel(link.label);
+        const kind = decoded.kind === "auto" ? inferResourceUrlKind(link.url) : decoded.kind;
+        const href = safeHref(link.url);
+        if (!href) return null;
+        const label = resourceDisplayLabel(link.label, link.url);
+        if (kind === "photo") return <a className="document-resource-photo" key={link.id} href={href} target="_blank" rel="noopener noreferrer" aria-label={label || href}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="document-stop-photo" src={href} alt="" loading="lazy" />
+        </a>;
+        return <a className="inline-action-link document-action" key={link.id} href={href} target="_blank" rel="noopener noreferrer">
+          <span>{label}</span><ExternalLink className="document-action-end" size={13} aria-hidden="true" />
+        </a>;
+      })}
       {attachments.map(file => (
         <a className="inline-action-link document-action" key={file.fileName} href={safeHref(file.url)} target="_blank" rel="noopener noreferrer">
       <Paperclip size={14} aria-hidden="true" /><span>{file.name}</span>

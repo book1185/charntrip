@@ -62,14 +62,21 @@ function isValidImageUrl(value: string, tripId: string) {
 function parseLinks(value: unknown): LinkInput[] | null {
   if (typeof value !== "string" || !value.trim()) return [];
   const links: LinkInput[] = [];
-  for (const line of value.split("\n").map((entry) => entry.trim()).filter(Boolean).slice(0, 12)) {
+  const lines = value.split("\n").map((entry) => entry.trim()).filter(Boolean);
+  if (lines.length > 15) return null;
+  for (const line of lines) {
     const separator = line.indexOf("|");
     const label = separator >= 0 ? line.slice(0, separator).trim() : "";
     const rawUrl = (separator >= 0 ? line.slice(separator + 1) : line).trim();
+    const relativePath = rawUrl.startsWith("/") && !rawUrl.startsWith("//");
     try {
-      const parsed = new URL(rawUrl);
+      const parsed = relativePath ? new URL(rawUrl, "https://example.invalid") : new URL(rawUrl);
       if (!/^https?:$/.test(parsed.protocol)) return null;
-      links.push({ label: (label || parsed.hostname).slice(0, 80), url: parsed.toString().slice(0, 1000) });
+      const url = relativePath ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString();
+      const fallbackLabel = relativePath
+        ? decodeURIComponent(parsed.pathname.split("/").filter(Boolean).at(-1) ?? "") || "File"
+        : parsed.hostname;
+      links.push({ label: (label || fallbackLabel).slice(0, 80), url: url.slice(0, 1000) });
     } catch {
       return null;
     }
@@ -457,7 +464,7 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
   if (imageUrl && !isValidImageUrl(imageUrl, tripId)) return { ok: false, fieldErrors: { imageUrl: "Enter a full image URL." } };
   if (attachments === null) return { ok: false, fieldErrors: { attachments: "Check the attached files and try again." } };
   const links = parseLinks(input.links);
-  if (!links) return { ok: false, fieldErrors: { links: "Use one http or https link per line." } };
+  if (!links) return { ok: false, fieldErrors: { links: "Enter an http(s) URL or a same-site path starting with /." } };
   const googleMapsUrlInput = cleanText(input.googleMapsUrl, 1000);
   const googleMapsUrl = googleMapsUrlInput ? normalizeGoogleMapsUrl(googleMapsUrlInput) : null;
   if (googleMapsUrlInput && !googleMapsUrl) return { ok: false, fieldErrors: { googleMapsUrl: "Enter a valid Google Maps link." } };
@@ -746,7 +753,7 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
   const billableDays = kind === BookingKind.RENTAL && input.billableDays ? Number(input.billableDays) : null;
   if (billableDays !== null && (!Number.isInteger(billableDays) || billableDays < 1 || billableDays > 366)) return { ok: false, fieldErrors: { billableDays: "Enter agreed days from 1 to 366." } };
   const links = parseLinks(input.links);
-  if (!links) return { ok: false, fieldErrors: { links: "Use one http or https link per line." } };
+  if (!links) return { ok: false, fieldErrors: { links: "Enter an http(s) URL or a same-site path starting with /." } };
   const travelerIds = await validTravelerIds(tripId, cleanIds(input.travelerIds), tx);
   const db = tx ?? getPrismaClient();
   const existing = input.id ? await db.booking.findFirst({ where: { id: input.id, tripId }, select: { id: true, icon: true, startDate: true, endDate: true } }) : null;

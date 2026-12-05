@@ -2,7 +2,7 @@
 
 import { getMessages, translate } from "@/lib/messages";
 import { cloneElement, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
-import { BedDouble, CalendarDays, CarFront, ChevronDown, Clock, Globe2, Link2, MapPin, MapPinned, Palette, Paperclip, Plus, Ticket, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
+import { BedDouble, CalendarDays, CarFront, ChevronDown, Clock, Globe2, Link2, MapPin, MapPinned, Palette, Paperclip, Plus, Ticket, Trash2, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { BookingIconGlyph } from "@/components/booking-icon";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,17 +13,20 @@ import { AppDialog } from "@/components/ui/app-dialog";
 import { Input } from "@/components/ui/input";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { FileAttachmentsField } from "@/components/file-attachments-field";
+import { ResourceUrlsField } from "@/components/resource-urls-field";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { DEFAULT_TRIP_CURRENCY, parseCurrency } from "@/lib/currency";
 import { bookingIconGroups, defaultBookingIcon, type BookingIcon, type BookingKind } from "@/lib/booking-icons";
 import { addCalendarDays, dayOffset, parseDateKey } from "@/lib/trip-dates";
 import { cn } from "@/lib/utils";
 import { localizeUserMessage } from "@/lib/localize-message";
+import { isPrivateTripImageUrl } from "@/lib/resource-urls";
 import { useToast } from "@/components/ui/toast";
 import { saveTraveler, deleteBooking, saveBooking, saveItem, saveMoneyEntry, updateDay, updateTrip } from "./actions";
 import { StayRooms } from "./stay-rooms";
 import { transportModeGroups } from "./transport-modes";
 import { TimeZoneField } from "./time-zone-field";
+import { ClearableDateTimeInput } from "@/components/clearable-date-time-input";
 import type { ActionResult, BookingRecord, EditorState, MoneyPaymentRecord, MoneyEntryRecord, TripRecord } from "./types";
 
 type Props = {
@@ -51,10 +54,6 @@ const itemCategoryValues = ["ACTIVITY", "ATTRACTION", "FOOD", "TRANSPORT", "NOTE
 const moneyCategoryValues = ["LODGING", "TRANSPORT", "FOOD", "ACTIVITIES", "OTHER"] as const;
 const paymentStatusValues = ["UNPAID", "PARTIAL", "PAID"] as const;
 const costMethodValues = ["UNASSIGNED", "FOLLOW", "EQUAL", "FIXED", "CUSTOM", "PERSONAL", "REFERENCE"] as const;
-
-function linkText(links: Array<{ label: string; url: string }>) {
-  return links.map((link) => `${link.label} | ${link.url}`).join("\n");
-}
 
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactElement<{ id?: string; "aria-invalid"?: boolean; "aria-describedby"?: string }> }) {
   const id = useId();
@@ -184,15 +183,18 @@ function FieldSelect({
   }
 
   return <>
-    <Select value={selectedValue} onValueChange={handleValueChange} disabled={disabled}>
-      <SelectTrigger id={id} aria-invalid={ariaInvalid} aria-describedby={ariaDescribedBy}>
-        <SelectValue placeholder={emptyLabel ?? placeholder ?? (translate(locale === "th", "plannerEditor", "chooseAnOption"))} />
-      </SelectTrigger>
-      <SelectContent className={contentClassName}>
-        {emptyLabel && <SelectItem value={EMPTY_FIELD_SELECT_VALUE}>{emptyLabel}</SelectItem>}
-        {children}
-      </SelectContent>
-    </Select>
+    <div className={emptyLabel ? "select-clear-control" : undefined}>
+      <Select value={selectedValue} onValueChange={handleValueChange} disabled={disabled}>
+        <SelectTrigger id={id} aria-invalid={ariaInvalid} aria-describedby={ariaDescribedBy}>
+          <SelectValue placeholder={emptyLabel ?? placeholder ?? (translate(locale === "th", "plannerEditor", "chooseAnOption"))} />
+        </SelectTrigger>
+        <SelectContent className={contentClassName}>
+          {emptyLabel && <SelectItem value={EMPTY_FIELD_SELECT_VALUE}>{emptyLabel}</SelectItem>}
+          {children}
+        </SelectContent>
+      </Select>
+      {emptyLabel && selectedValue && !disabled && <Button type="button" variant="ghost" size="icon" className="clearable-field-button" aria-label={translate(locale === "th", "plannerEditor", "clearSelection")} title={translate(locale === "th", "plannerEditor", "clearSelection")} onClick={() => handleValueChange(EMPTY_FIELD_SELECT_VALUE)}><X aria-hidden="true" /></Button>}
+    </div>
     {name && <input type="hidden" name={name} value={selectedValue} disabled={disabled} />}
   </>;
 }
@@ -225,7 +227,7 @@ function PaymentRecords({ payments, onChange, travelers, canEdit, error, locale 
         {travelers.length > 0 && <Field label={translate(thai, "plannerEditor", "paidByOptional")}><FieldSelect locale={locale} value={payment.payerId} onValueChange={(payerId) => update(index, { payerId })} emptyLabel={translate(thai, "plannerEditor", "chooseATraveler")} disabled={!canEdit}>{travelers.map((traveler) => <SelectItem key={traveler.id} value={traveler.id}>{traveler.name}</SelectItem>)}</FieldSelect></Field>}
       </div>
       <div className="form-row">
-        <Field label={translate(thai, "plannerEditor", "paymentDate")}><FieldInput type="date" value={payment.paidAt} onChange={(event) => update(index, { paidAt: event.target.value })} disabled={!canEdit} /></Field>
+        <Field label={translate(thai, "plannerEditor", "paymentDate")}><ClearableDateTimeInput type="date" value={payment.paidAt} onValueChange={(paidAt) => update(index, { paidAt })} locale={locale} disabled={!canEdit} /></Field>
         <Field label={translate(thai, "plannerEditor", "note")}><FieldInput value={payment.note} onChange={(event) => update(index, { note: event.target.value })} maxLength={240} placeholder={translate(thai, "plannerEditor", "depositBalancePaidPersonally")} disabled={!canEdit} /></Field>
       </div>
       <button className="text-action remove-payment" type="button" disabled={!canEdit} onClick={() => onChange(payments.filter((_, paymentIndex) => paymentIndex !== index))}>{translate(thai, "plannerEditor", "removePayment")}</button>
@@ -684,11 +686,11 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             <EditorSection title={translate(locale, "plannerEditor", "time")} icon={Clock}
               open={showStopTime || undefined}>
               <div className="form-row">
-                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureTime") : translate(locale, "plannerEditor", "startTime")} error={fieldErrors.startTime}><FieldInput name="startTime" type="time" defaultValue={editor.item?.startTime ?? ""} disabled={!canEdit} /></Field>
-                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalTime") : translate(locale, "plannerEditor", "endTime")} error={fieldErrors.endTime}><FieldInput name="endTime" type="time" defaultValue={editor.item?.endTime ?? ""} disabled={!canEdit} /></Field>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureTime") : translate(locale, "plannerEditor", "startTime")} error={fieldErrors.startTime}><ClearableDateTimeInput name="startTime" type="time" defaultValue={editor.item?.startTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalTime") : translate(locale, "plannerEditor", "endTime")} error={fieldErrors.endTime}><ClearableDateTimeInput name="endTime" type="time" defaultValue={editor.item?.endTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
               </div>
               <EditorSection title={translate(locale, "plannerEditor", "overnightTimeZones")} icon={Globe2} open={showOvernight || undefined}>
-                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalDateOptional") : translate(locale, "plannerEditor", "endDateOptional")} error={fieldErrors.endDate}><FieldInput type="date" value={stopEndDate} onChange={(event) => setStopEndDate(event.target.value)} disabled={!canEdit} /></Field>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalDateOptional") : translate(locale, "plannerEditor", "endDateOptional")} error={fieldErrors.endDate}><ClearableDateTimeInput type="date" value={stopEndDate} onValueChange={setStopEndDate} locale={locale} disabled={!canEdit} /></Field>
                 <p className="field-hint">{translate(locale, "plannerEditor", "leaveTheEndDateBlankForSameDayStops")}</p>
                 <div className="form-row">
                   <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureTimeZone") : translate(locale, "plannerEditor", "startTimeZone")} error={fieldErrors.startTimeZone}><TimeZoneField name="startTimeZone" defaultValue={editor.item?.startTimeZone ?? ""} locale={locale} disabled={!canEdit} /></Field>
@@ -728,12 +730,12 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             </EditorSection>
             <EditorSection title={translate(locale, "plannerEditor", "notesPhotosFiles")} icon={Paperclip} open={Boolean(fieldErrors.imageUrl || fieldErrors.links || fieldErrors.attachments) || undefined}>
               <Field label={translate(locale, "plannerEditor", "notes")}><textarea className="planner-textarea" name="notes" rows={3} maxLength={3000} defaultValue={editor.item?.notes ?? ""} placeholder={translate(locale, "plannerEditor", "addANote")} disabled={!canEdit} /></Field>
-              <Field label={translate(locale, "plannerEditor", "imageUrl")} error={fieldErrors.imageUrl}>
-                <ImageUploadField key={`stop-${editor.item?.id ?? "new"}-${editor.item?.imageUrl ?? "empty"}`} tripId={trip.id} name="imageUrl" defaultValue={editor.item?.imageUrl ?? ""} locale={locale} disabled={!canEdit} />
-              </Field>
+              <GroupField label={translate(locale, "plannerEditor", "photosAndLinks")} error={fieldErrors.links || fieldErrors.imageUrl}>
+                <ImageUploadField key={`stop-upload-${editor.item?.id ?? "new"}-${editor.item?.imageUrl ?? "empty"}`} tripId={trip.id} name="imageUrl" defaultValue={isPrivateTripImageUrl(editor.item?.imageUrl ?? "", trip.id) ? editor.item?.imageUrl ?? "" : ""} locale={locale} disabled={!canEdit} uploadOnly />
+                <ResourceUrlsField key={`stop-urls-${editor.item?.id ?? "new"}`} locale={locale} defaultValue={editor.item?.links ?? []} legacyImageUrl={editor.item?.imageUrl && !isPrivateTripImageUrl(editor.item.imageUrl, trip.id) ? editor.item.imageUrl : ""} disabled={!canEdit} />
+              </GroupField>
               <FileAttachmentsField key={`stop-files-${editor.item?.id ?? "new"}`} tripId={trip.id} locale={locale} defaultValue={editor.item?.attachments ?? []} disabled={!canEdit} onUploadingChange={setUploadingFiles} />
               {fieldErrors.attachments && <small className="field-error" role="alert">{fieldErrors.attachments}</small>}
-              <Field label={translate(locale, "plannerEditor", "links")} error={fieldErrors.links}><textarea className="planner-textarea" name="links" rows={2} defaultValue={linkText(editor.item?.links ?? [])} placeholder={translate(thai, "plannerEditor", "ticketsHttpsMapHttps")} disabled={!canEdit} /></Field>
             </EditorSection>
             <EditorSection title={translate(locale, "plannerEditor", "icon")} icon={Palette} open={Boolean(fieldErrors.icon) || undefined}>
               <Field label={translate(locale, "plannerEditor", "icon")} error={fieldErrors.icon}><FieldSelect locale={locale} name="icon" contentClassName="booking-icon-menu" value={stopIcon} onValueChange={(value) => setStopIcon(value as BookingIcon | "DEFAULT")} disabled={!canEdit}>
@@ -772,8 +774,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             {bookingKind !== "PASS" && <EditorSection title={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "timesRentalDays") : translate(locale, "plannerEditor", "checkInCheckoutTimes")} icon={Clock}
               open={Boolean(editor.booking?.startTime || editor.booking?.endTime || editor.booking?.billableDays || fieldErrors.billableDays) || undefined}>
               <div className="form-row">
-                <Field label={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "pickupTime") : translate(locale, "plannerEditor", "checkInTime")}><FieldInput name="startTime" type="time" defaultValue={editor.booking?.startTime ?? ""} disabled={!canEdit} /></Field>
-                <Field label={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "returnTime") : translate(locale, "plannerEditor", "checkoutTime")}><FieldInput name="endTime" type="time" defaultValue={editor.booking?.endTime ?? ""} disabled={!canEdit} /></Field>
+                <Field label={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "pickupTime") : translate(locale, "plannerEditor", "checkInTime")}><ClearableDateTimeInput name="startTime" type="time" defaultValue={editor.booking?.startTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
+                <Field label={bookingKind === "RENTAL" ? translate(locale, "plannerEditor", "returnTime") : translate(locale, "plannerEditor", "checkoutTime")}><ClearableDateTimeInput name="endTime" type="time" defaultValue={editor.booking?.endTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
               </div>
               {bookingKind === "RENTAL" && <Field label={translate(locale, "plannerEditor", "rentalDays")} error={fieldErrors.billableDays}><FieldInput name="billableDays" type="number" min="1" max="366" step="1" defaultValue={editor.booking?.billableDays ?? ""} placeholder={translate(locale, "plannerEditor", "rentalDaysExample")} title={translate(locale, "plannerEditor", "numberOfDaysOnTheRentalAgreement")} disabled={!canEdit} /></Field>}
             </EditorSection>}
@@ -786,10 +788,12 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             </EditorSection>
             <EditorSection title={translate(locale, "plannerEditor", "notesPhotosFiles")} icon={Paperclip} open={Boolean(fieldErrors.imageUrl || fieldErrors.links || fieldErrors.attachments) || undefined}>
               <Field label={translate(locale, "plannerEditor", "notes")}><textarea className="planner-textarea" name="notes" rows={3} maxLength={3000} defaultValue={editor.booking?.notes ?? ""} disabled={!canEdit} /></Field>
-              <GroupField label={translate(locale, "plannerEditor", "image")} error={fieldErrors.imageUrl}><ImageUploadField key={`booking-${editor.booking?.id ?? "new"}-${editor.booking?.imageUrl ?? "empty"}`} tripId={trip.id} name="imageUrl" defaultValue={editor.booking?.imageUrl ?? ""} locale={locale} disabled={!canEdit} /></GroupField>
+              <GroupField label={translate(locale, "plannerEditor", "photosAndLinks")} error={fieldErrors.links || fieldErrors.imageUrl}>
+                <ImageUploadField key={`booking-upload-${editor.booking?.id ?? "new"}-${editor.booking?.imageUrl ?? "empty"}`} tripId={trip.id} name="imageUrl" defaultValue={isPrivateTripImageUrl(editor.booking?.imageUrl ?? "", trip.id) ? editor.booking?.imageUrl ?? "" : ""} locale={locale} disabled={!canEdit} uploadOnly />
+                <ResourceUrlsField key={`booking-urls-${editor.booking?.id ?? "new"}`} locale={locale} defaultValue={editor.booking?.links ?? []} legacyImageUrl={editor.booking?.imageUrl && !isPrivateTripImageUrl(editor.booking.imageUrl, trip.id) ? editor.booking.imageUrl : ""} disabled={!canEdit} />
+              </GroupField>
               <FileAttachmentsField key={`booking-files-${editor.booking?.id ?? "new"}`} tripId={trip.id} locale={locale} defaultValue={editor.booking?.attachments ?? []} disabled={!canEdit} onUploadingChange={setUploadingFiles} />
               {fieldErrors.attachments && <small className="field-error" role="alert">{fieldErrors.attachments}</small>}
-              <Field label={translate(locale, "plannerEditor", "confirmationAndDocumentLinks")} error={fieldErrors.links}><textarea className="planner-textarea" name="links" rows={3} defaultValue={linkText(editor.booking?.links ?? [])} placeholder={translate(thai, "plannerEditor", "confirmationHttpsDocumentHttps")} disabled={!canEdit} /></Field>
             </EditorSection>
             <EditorSection title={translate(locale, "plannerEditor", "icon")} icon={Palette}>
               <Field label={translate(locale, "plannerEditor", "icon")}><FieldSelect locale={locale} name="icon" contentClassName="booking-icon-menu" value={bookingIcon} onValueChange={(value) => setBookingIcon(value as BookingIcon)} disabled={!canEdit}>
