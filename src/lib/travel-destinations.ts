@@ -9,6 +9,7 @@ export type TravelDestination = {
   country: LocalizedText;
   description: LocalizedText;
   image: string;
+  currencyCode: string;
   stops: [string, string, string];
 };
 
@@ -44,6 +45,38 @@ const countryNamesTh: Record<string, string> = {
   Iceland: "ไอซ์แลนด์",
 };
 
+const countryCurrencies: Record<string, string> = {
+  Japan: "JPY",
+  Thailand: "THB",
+  Portugal: "EUR",
+  Laos: "LAK",
+  Vietnam: "VND",
+  Indonesia: "IDR",
+  Singapore: "SGD",
+  Malaysia: "MYR",
+  "South Korea": "KRW",
+  Taiwan: "TWD",
+  China: "CNY",
+  Philippines: "PHP",
+  France: "EUR",
+  Italy: "EUR",
+  Spain: "EUR",
+  Netherlands: "EUR",
+  Switzerland: "CHF",
+  Greece: "EUR",
+  Turkey: "TRY",
+  Morocco: "MAD",
+  Egypt: "EGP",
+  "South Africa": "ZAR",
+  "United States": "USD",
+  Canada: "CAD",
+  Mexico: "MXN",
+  Australia: "AUD",
+  "New Zealand": "NZD",
+  "Czech Republic": "CZK",
+  Iceland: "ISK",
+};
+
 function destination(
   id: string,
   nameEn: string,
@@ -52,6 +85,7 @@ function destination(
   descriptionEn: string,
   descriptionTh: string,
   stops: [string, string, string],
+  currencyCode?: string,
 ): TravelDestination {
   return {
     id,
@@ -59,6 +93,7 @@ function destination(
     country: { en: countryEn, th: countryNamesTh[countryEn] },
     description: { en: descriptionEn, th: descriptionTh },
     image: `/destinations/${id}.webp`,
+    currencyCode: currencyCode ?? countryCurrencies[countryEn] ?? "USD",
     stops,
   };
 }
@@ -93,7 +128,7 @@ export const travelDestinations: TravelDestination[] = [
   destination("seoul", "Seoul", "โซล", "South Korea", "Palace courtyards, design streets, and cozy cafes.", "ลานพระราชวัง ย่านดีไซน์ และคาเฟ่อบอุ่น", ["Gyeongbokgung", "Bukchon Hanok Village", "Gwangjang Market"]),
   destination("jeju", "Jeju", "เชจู", "South Korea", "Volcanic coastline, open trails, and island-grown produce.", "ชายฝั่งภูเขาไฟ เส้นทางเดินโล่ง ๆ และผลผลิตจากเกาะ", ["Seongsan Ilchulbong", "Seopjikoji", "Jeju Stone Park"]),
   destination("taipei", "Taipei", "ไทเป", "Taiwan", "Night-market flavors, hillside tea, and easy city hikes.", "ชิมอาหารตลาดกลางคืน จิบชาบนเนินเขา และเดินเขาใกล้เมือง", ["Longshan Temple", "Taipei 101", "Shilin Night Market"]),
-  destination("hong-kong", "Hong Kong", "ฮ่องกง", "China", "Harbor ferries, hillside trails, and bright market lanes.", "เรือข้ามอ่าว เส้นทางเดินบนเขา และตรอกตลาดสีสันสดใส", ["Victoria Peak", "Star Ferry", "Temple Street"]),
+  destination("hong-kong", "Hong Kong", "ฮ่องกง", "China", "Harbor ferries, hillside trails, and bright market lanes.", "เรือข้ามอ่าว เส้นทางเดินบนเขา และตรอกตลาดสีสันสดใส", ["Victoria Peak", "Star Ferry", "Temple Street"], "HKD"),
   destination("palawan", "Palawan", "ปาลาวัน", "Philippines", "Calm lagoons, limestone cliffs, and island-hopping days.", "ลากูนสงบ หน้าผาหินปูน และวันล่องเรือเที่ยวเกาะ", ["El Nido Lagoons", "Nacpan Beach", "Coron"]),
   destination("paris", "Paris", "ปารีส", "France", "Riverside walks, neighborhood bakeries, and art-filled halls.", "เดินเล่นริมแม่น้ำ แวะร้านขนมในย่านต่าง ๆ และชมงานศิลปะ", ["Louvre", "Le Marais", "Montmartre"]),
   destination("rome", "Rome", "โรม", "Italy", "Ancient streets, long lunches, and open piazzas.", "ถนนเก่าแก่ มื้อกลางวันสบาย ๆ และจัตุรัสกลางแจ้ง", ["Colosseum", "Pantheon", "Trastevere"]),

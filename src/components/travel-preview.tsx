@@ -2,13 +2,13 @@ import { getMessages } from "@/lib/messages";
 import Image from "next/image";
 import { MapPin, Route } from "lucide-react";
 import type { Locale } from "@/lib/locale";
-import { getRandomTravelDestination } from "@/lib/travel-destinations";
+import { getRandomTravelDestination, type TravelDestination } from "@/lib/travel-destinations";
 
 export const travelPreviewTimes = ["09:00", "12:30", "16:00"] as const;
 
-export function TravelPreview({ locale, showRoute = false }: { locale: Locale; showRoute?: boolean }) {
+export function TravelPreview({ locale, showRoute = false, destination: suppliedDestination }: { locale: Locale; showRoute?: boolean; destination?: TravelDestination }) {
   const { example } = getMessages(locale).copy.travelPreview;
-  const destination = getRandomTravelDestination();
+  const destination = suppliedDestination ?? getRandomTravelDestination();
 
   return (
     <div className={showRoute ? "travel-preview travel-preview-home" : "travel-preview travel-preview-auth"} aria-hidden={showRoute ? undefined : true}>

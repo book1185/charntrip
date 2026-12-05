@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getCurrentAccount } from "@/lib/accounts";
 import { getPrismaClient } from "@/lib/prisma";
+import { Prisma as PrismaRuntime } from "@/generated/prisma/client";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   AttachmentOwnerType,
@@ -619,9 +620,30 @@ async function dayEntries(tx: Prisma.TransactionClient, dayId: string): Promise<
 }
 
 async function saveEntryPositions(tx: Prisma.TransactionClient, dayId: string, entries: TimelineEntry[]) {
-  for (const [position, entry] of entries.entries()) {
-    if (entry.kind === "item") await tx.itineraryItem.update({ where: { id: entry.id }, data: { position } });
-    else await tx.bookingDay.update({ where: { bookingId_dayId: { bookingId: entry.id, dayId } }, data: { position } });
+  const itemPositions = entries.flatMap((entry, position) => entry.kind === "item"
+    ? [PrismaRuntime.sql`(${entry.id}, ${position})`]
+    : []);
+  if (itemPositions.length) {
+    await tx.$executeRaw(PrismaRuntime.sql`
+      UPDATE "ItineraryItem" AS item
+      SET "position" = positions."position", "updatedAt" = CURRENT_TIMESTAMP
+      FROM (VALUES ${PrismaRuntime.join(itemPositions)}) AS positions("id", "position")
+      WHERE item."id" = positions."id" AND item."position" <> positions."position"
+    `);
+  }
+
+  const bookingPositions = entries.flatMap((entry, position) => entry.kind === "booking"
+    ? [PrismaRuntime.sql`(${entry.id}, ${dayId}, ${position})`]
+    : []);
+  if (bookingPositions.length) {
+    await tx.$executeRaw(PrismaRuntime.sql`
+      UPDATE "BookingDay" AS booking_day
+      SET "position" = positions."position"
+      FROM (VALUES ${PrismaRuntime.join(bookingPositions)}) AS positions("bookingId", "dayId", "position")
+      WHERE booking_day."bookingId" = positions."bookingId"
+        AND booking_day."dayId" = positions."dayId"
+        AND booking_day."position" <> positions."position"
+    `);
   }
 }
 

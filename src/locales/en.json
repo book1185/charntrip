@@ -1104,7 +1104,7 @@
     },
     "travelPreview": {
       "example": "Sample itinerary",
-      "place": "A day in Kamakura",
+      "place": "A day in {destination}",
       "stops": [
         "Hasedera Temple",
         "Lunch in Hase",

@@ -8,12 +8,14 @@ import { SamplePlannerIllustration } from "@/components/sample-planner-illustrat
 import { getCurrentAccount } from "@/lib/accounts";
 import { getLocale, getMessages } from "@/lib/locale";
 import { MotionBoundary } from "@/components/motion-boundary";
+import { getRandomTravelDestination } from "@/lib/travel-destinations";
 
 export const instant = false;
 
 export default async function Home() {
   const [user, locale] = await Promise.all([getCurrentAccount(), getLocale()]);
   const t = getMessages(locale);
+  const destination = getRandomTravelDestination();
 
   return (
     <div className="home-page">
@@ -28,10 +30,10 @@ export default async function Home() {
               <Link href={user ? "/trips" : "/register"}>{user ? t.goToTrips : t.planFirstTrip}<ArrowRight aria-hidden="true" /></Link>
             </Button>
           </div>
-          <TravelPreview locale={locale} showRoute />
+          <TravelPreview locale={locale} showRoute destination={destination} />
         </div>
         <div className="home-planner-showcase">
-          <SamplePlannerIllustration messages={t} locale={locale} className="home-route-sample" />
+          <SamplePlannerIllustration messages={t} locale={locale} destination={destination} className="home-route-sample" />
           <TripDetailsSummary messages={t} className="home-feature-summary" />
         </div>
       </main>
