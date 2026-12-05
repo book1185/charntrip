@@ -621,7 +621,7 @@ async function dayEntries(tx: Prisma.TransactionClient, dayId: string): Promise<
 
 async function saveEntryPositions(tx: Prisma.TransactionClient, dayId: string, entries: TimelineEntry[]) {
   const itemPositions = entries.flatMap((entry, position) => entry.kind === "item"
-    ? [PrismaRuntime.sql`(${entry.id}, ${position})`]
+    ? [PrismaRuntime.sql`(${entry.id}::text, ${position}::integer)`]
     : []);
   if (itemPositions.length) {
     await tx.$executeRaw(PrismaRuntime.sql`
@@ -633,7 +633,7 @@ async function saveEntryPositions(tx: Prisma.TransactionClient, dayId: string, e
   }
 
   const bookingPositions = entries.flatMap((entry, position) => entry.kind === "booking"
-    ? [PrismaRuntime.sql`(${entry.id}, ${dayId}, ${position})`]
+    ? [PrismaRuntime.sql`(${entry.id}::text, ${dayId}::text, ${position}::integer)`]
     : []);
   if (bookingPositions.length) {
     await tx.$executeRaw(PrismaRuntime.sql`
