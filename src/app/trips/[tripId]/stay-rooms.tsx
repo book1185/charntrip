@@ -30,6 +30,7 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
   const router = useRouter();
   const toast = useToast();
   const formId = useId();
+  const currencyId = useId();
   const options = useRef<HTMLDetailsElement>(null);
   const [draft, setDraft] = useState<BookingRoomRecord | "new" | null>(null);
   const [removing, setRemoving] = useState<BookingRoomRecord | null>(null);
@@ -113,7 +114,11 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
             {cost && (canEdit && onEditCost ? <Button type="button" variant="ghost" onClick={(event) => onEditCost(event.currentTarget, cost)} aria-label={`${copy("Edit room cost", "แก้ไขค่าห้อง")}: ${entry.title}`}>{formatMoney(toCents(cost.amount), cost.currency, locale)}</Button>
               : <strong>{formatMoney(toCents(cost.amount), cost.currency, locale)}</strong>)}
             {!cost && <span>{copy("No price yet", "ยังไม่มีราคา")}</span>}
-            {cost?.shares.map((share) => <span key={share.travelerId}>{share.travelerName} · {formatMoney(toCents(share.amount), cost.currency, locale)}</span>)}
+            {Boolean(cost?.shares.length) && <span className="stay-room-split-label">{copy("Room cost split", "ส่วนแบ่งค่าห้อง")}</span>}
+            {cost?.shares.map((share) => <span className="stay-room-share" key={share.travelerId}>
+              <span>{share.travelerName}</span>
+              <span>{formatMoney(toCents(share.amount), cost.currency, locale)}</span>
+            </span>)}
           </div>
         </li>;
       })}
@@ -133,11 +138,17 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
               {!trip.travelers.length && <small>{copy("Add people in Travelers first.", "เพิ่มรายชื่อในเมนูผู้ร่วมทริปก่อน")}</small>}
             </fieldset>
             {existingCost ? <p className="field-hint">{copy("Edit the price or shares in Budget. Guest changes leave saved shares as entered.", "แก้ราคาและส่วนแบ่งได้ในงบประมาณ การเปลี่ยนผู้เข้าพักจะไม่แก้ส่วนแบ่งที่บันทึกไว้")}</p> : <>
-              <label className="planner-field">
-                {priceBasis === "nightly" ? copy("Price per night", "ราคาต่อคืน") : copy("Room total", "ค่าห้องรวม")} · {currency}
-                <Input name="price" inputMode="decimal" placeholder={copy("Optional", "ไม่บังคับ")} value={priceDraft}
-                  onChange={(event) => setPriceDraft(event.target.value)} disabled={busy} />
-              </label>
+              <div className="stay-room-price-entry">
+                <label className="planner-field">
+                  {priceBasis === "nightly" ? copy("Price per night", "ราคาต่อคืน") : copy("Room total", "ค่าห้องรวม")}
+                  <Input name="price" inputMode="decimal" placeholder={copy("Optional", "ไม่บังคับ")} value={priceDraft}
+                    onChange={(event) => setPriceDraft(event.target.value)} disabled={busy} />
+                </label>
+                <div className="stay-room-currency-field">
+                  <label htmlFor={currencyId}>{copy("Currency", "สกุลเงิน")}</label>
+                  <CurrencyPicker id={currencyId} defaultValue={currency} locale={locale} compact onChange={setCurrency} disabled={busy} />
+                </div>
+              </div>
               {previewTotal > 0 && priceBasis === "nightly" && <div className="stay-room-total" aria-live="polite">
                 <span>{copy("Room total", "ค่าห้องรวม")} · {thai ? `${nights} คืน` : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>
                 <strong>{formatMoney(previewTotal, currency, locale)}</strong>
@@ -157,11 +168,12 @@ export function StayRooms({ booking, trip, canEdit, locale, onEditCost }: {
               </div>
               <small>{copy("Leave blank to use the hotel dates.", "เว้นว่างเพื่อใช้วันที่จองโรงแรม")}</small>
               {!existingCost && <div className="stay-room-price-fields">
-                <CurrencyPicker defaultValue={trip.currency} locale={locale} compact onChange={setCurrency} disabled={busy} />
-                <Select name="priceBasis" value={priceBasis} onValueChange={setPriceBasis} disabled={busy}>
-                  <SelectTrigger aria-label={copy("Price basis", "วิธีคิดราคา")}><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="total">{copy("Room total", "ราคาทั้งห้อง")}</SelectItem><SelectItem value="nightly">{copy("Per night", "ต่อคืน")}</SelectItem></SelectContent>
-                </Select>
+                <label className="planner-field">{copy("Price basis", "วิธีคิดราคา")}
+                  <Select name="priceBasis" value={priceBasis} onValueChange={setPriceBasis} disabled={busy}>
+                    <SelectTrigger aria-label={copy("Price basis", "วิธีคิดราคา")}><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="total">{copy("Room total", "ราคาทั้งห้อง")}</SelectItem><SelectItem value="nightly">{copy("Per night", "ต่อคืน")}</SelectItem></SelectContent>
+                  </Select>
+                </label>
               </div>}
             </details>
             {error && <p role="alert" className="text-destructive">{error}</p>}

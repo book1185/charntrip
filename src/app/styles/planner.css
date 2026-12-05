@@ -1049,15 +1049,22 @@ button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline
 .stay-rooms-heading h5 { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); font-weight: 640; }
 .stay-rooms-heading svg, .split-plan summary > svg, .split-plan-meetup > svg { color: var(--primary); flex: none; }
 .stay-rooms-heading > button { color: var(--primary); }
-.stay-room-list { margin: 0; padding: 0; list-style: none; }
-.stay-room-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: var(--space-2); padding-block: var(--space-2) var(--space-3); border-block-start: 1px solid var(--border); }
+.stay-room-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 var(--space-4); padding: 0; list-style: none; }
+.stay-room-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-subtle); }
+.stay-room-row:focus-within { border-color: color-mix(in srgb, var(--primary) 34%, var(--border)); }
 .stay-room-copy, .stay-room-price { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; }
 .stay-room-copy > span, .stay-room-guests, .stay-room-price > span { color: var(--muted-foreground); font-size: 13px; }
 .stay-room-guests { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.stay-room-price { justify-items: end; text-align: end; font-variant-numeric: tabular-nums; }
-.stay-room-row :is(.stay-room-name, .stay-room-price button) { max-width: 100%; min-height: var(--target); height: auto; padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.stay-room-price { width: min(100%, 360px); justify-self: end; justify-items: end; text-align: end; font-variant-numeric: tabular-nums; }
+.stay-room-price > :is(strong, button) { color: var(--foreground); font-size: 19px; font-weight: 680; letter-spacing: -.02em; }
+.stay-room-price > button { color: var(--primary); }
+.stay-room-price > .stay-room-split-label { margin-block-start: 2px; color: var(--muted-foreground); font-size: 11px; font-weight: 600; }
+.stay-room-price > .stay-room-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 10px; width: 100%; font-size: 12px; }
+.stay-room-share > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stay-room-row :is(.stay-room-name, .stay-room-price > button) { max-width: 100%; min-height: var(--target); height: auto; padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .stay-room-name { justify-self: start; margin-inline-start: -6px; font-weight: 640; }
-.stay-room-price button { margin-inline-end: -6px; color: var(--primary); }
+.stay-room-name:hover { color: var(--primary); background: var(--secondary); }
+.stay-room-row .stay-room-price > button { justify-self: end; margin-inline-end: -6px; color: var(--primary); text-align: end; }
 .stay-room-dates { border-block: 1px solid var(--border); padding-block-end: var(--space-2); }
 .stay-room-dates > summary, .split-plan > summary { min-height: 44px; align-content: center; }
 .stay-room-dates > summary { display: flex; align-items: center; gap: 8px; padding-block: 6px; }
@@ -1070,8 +1077,12 @@ button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline
 .stay-room-dates small, .stay-room-guest-picker small { color: var(--muted-foreground); }
 .stay-room-guest-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
 .stay-room-guest-picker legend { font-weight: 620; }
-.stay-room-price-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: var(--space-2); margin-block-start: var(--space-3); }
-.stay-room-price-fields > [data-slot="select-trigger"] { width: 100%; min-height: var(--target); }
+.stay-room-price-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(124px, 154px); align-items: end; gap: var(--space-3); }
+.stay-room-currency-field { display: grid; min-width: 0; gap: 5px; color: var(--foreground); font-size: 14px; }
+.stay-room-currency-field .currency-trigger { width: 100%; }
+.stay-room-price-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-start: var(--space-3); }
+.stay-room-price-fields > label { max-width: 360px; }
+.stay-room-price-fields [data-slot="select-trigger"] { width: 100%; min-height: var(--target); }
 .itinerary-traveler-filter { display: flex; justify-content: end; margin-block: var(--space-3); }
 .itinerary-traveler-filter > button { width: min(100%, 250px); min-height: var(--target); }
 .itinerary-filter-empty { padding-block: var(--space-4); color: var(--muted-foreground); }
@@ -1092,6 +1103,9 @@ button.timeline-cost-row:focus-visible { outline: 2px solid var(--ring); outline
 .split-plan-meetup small { color: var(--muted-foreground); }
 @media (max-width: 540px) {
   .split-plan-routes { grid-template-columns: minmax(0, 1fr); }
-  .stay-room-row { grid-template-columns: minmax(0, 1fr) minmax(0, 40%); }
+  .stay-room-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3); }
+  .stay-room-price { width: 100%; justify-self: stretch; justify-items: stretch; padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); text-align: start; }
+  .stay-room-price > :is(strong, button, .stay-room-split-label) { justify-self: start; }
+  .stay-room-row .stay-room-price > button { margin-inline: -6px; text-align: start; }
 }
 .stay-room-total { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-subtle); font-variant-numeric: tabular-nums; }
