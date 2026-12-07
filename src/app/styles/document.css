@@ -5,6 +5,7 @@
 .export-section-heading h3 { font-size: 18px; font-weight: 600; margin: 0 0 5px; }
 .export-section-heading p, .export-hint { color: var(--muted-foreground); font-size: 13px; line-height: 1.65; margin: 0; }
 .export-pdf-section, .export-link-section { display: grid; gap: 16px; min-width: 0; }
+.export-pdf-section { gap: var(--space-2); }
 .export-link-section { border-top: 1px solid var(--border); padding-top: 24px; }
 .export-pdf-section > a { justify-self: start; }
 .export-options { display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -169,11 +170,18 @@
 }
 .document-day, .document-appendix, .document-booking { scroll-margin-block-start: var(--space-5); }
 .document-section-heading { padding-block-end: var(--space-3); border-block-end: 1px solid var(--border); }
-.document-section-title { display: grid; gap: var(--space-1); }
+.document-section-title, .document-entry-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
 .document-section-title time {
   color: var(--primary);
   font-size: var(--type-meta);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .document-section-heading h2 {
   margin: 0;
@@ -229,12 +237,12 @@
 .document-stop > .document-marker { margin-block-start: var(--document-row-padding); }
 .document-stop:not(:last-child) .document-stop-content { border-block-end: 1px solid var(--border); }
 .document-stop-content { min-width: 0; padding-block: var(--document-row-padding); }
+.document-entry-heading h3 { flex: 1 1 auto; min-width: 0; }
 .document-time {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: .35em;
-  margin-block-end: 3px;
   color: var(--primary);
   font-size: 13px;
   font-weight: 650;
@@ -286,22 +294,31 @@
 .document-booking-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .document-booking:target .document-booking-heading h3 { color: var(--primary); }
 .document-booking-meta { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); margin-block-start: 2px; }
-.document-booking-meta, .document-cost small { color: var(--muted-foreground); font-size: var(--type-meta); }
-.document-booking-meta, .document-cost > strong, .document-inline-cost strong { font-variant-numeric: tabular-nums; }
-.document-rooms { max-width: 680px; margin-block-start: var(--space-3); }
-.document-rooms h4 { margin: 0; font-size: var(--type-meta); color: var(--muted-foreground); }
-.document-rooms ul { padding: 0; margin: 0; list-style: none; }
-.document-rooms li { display: flex; flex-wrap: wrap; column-gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); font-size: var(--type-meta); }
-.document-room-cost { margin-inline-start: auto; color: var(--foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.document-rental-costs { max-width: 680px; margin-block-start: var(--space-3); }
-.document-rental-costs h4 { margin: 0; font-size: var(--type-meta); color: var(--muted-foreground); }
-.document-rental-costs ul { padding: 0; margin: 0; list-style: none; }
-.document-rental-costs li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); font-size: var(--type-meta); }
-.document-rental-costs li strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.document-cost { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); }
-.document-cost > strong { font-size: 14px; max-width: 32vw; text-align: end; }
-.document-cost .document-resources { grid-column: 1 / -1; }
-.document-inline-cost { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); max-width: 500px; margin-block: var(--space-3) 0; padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); font-size: var(--type-meta); }
+.document-booking-meta { color: var(--muted-foreground); font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
+.document-booking-body { padding-inline-start: calc(32px + var(--space-3)); }
+.document-booking-group { margin-block: var(--space-3); }
+.document-booking-group h4 { margin: 0 0 var(--space-1); font-size: var(--type-meta); font-weight: 600; }
+.document-prices { padding: 0; margin: 0; list-style: none; }
+.document-stop-content > .document-prices {
+  margin-block-start: var(--space-2);
+  border-inline-start: 2px solid var(--input);
+  padding-inline-start: var(--space-2);
+}
+.document-price-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--type-meta);
+}
+.document-prices > li { padding-block: var(--space-1); }
+.document-prices > li + li { border-block-start: 1px solid var(--border); }
+.document-booking-group .document-prices > li { padding-block: var(--space-2); }
+.document-room-details, .document-price { display: grid; gap: 2px; }
+.document-price { text-align: end; font-variant-numeric: tabular-nums; }
+.document-price strong { font-weight: 650; color: var(--secondary-foreground); white-space: nowrap; }
+.document-price small, .document-room-details small { color: var(--muted-foreground); font-size: .85em; line-height: 1.4; }
+.document-price small { max-width: 19ch; justify-self: end; }
 .document-empty { padding-block: var(--space-5); color: var(--muted-foreground); font-size: 14px; }
 .document-empty-art { width: min(150px, 100%); margin-bottom: var(--space-3); }
 .document-unavailable { width: min(100% - 48px, 520px); margin: 18vh auto; }
@@ -326,6 +343,7 @@
   .document-gallery:not([data-photo-count="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .document-gallery[data-photo-count="5"] > :first-child { grid-column: 1 / -1; }
   .document-stop { --document-marker-size: 28px; column-gap: var(--space-2); }
+  .document-booking-body { padding-inline-start: 0; }
 }
 @media screen and (max-width: 360px) {
   .document-toolbar > .brand { font-size: 18px; }
@@ -355,8 +373,8 @@
   .document-reading-content > :is(.document-day, .document-appendix) + :is(.document-day, .document-appendix) { margin-block-start: 8mm; }
   .document-stop { --document-marker-size: 7mm; --document-row-padding: 3mm; display: block; padding-inline-start: 10mm; }
   .document-stop > .document-marker { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
-  .document-stop, .document-booking, .document-gallery, .document-cost, .document-rooms li { break-inside: avoid; }
-  .document-time, .document-stop h3, .document-booking-heading { break-after: avoid; }
+  .document-stop, .document-booking, .document-gallery, .document-cost, .document-price-row { break-inside: avoid; }
+  .document-entry-heading, .document-booking-heading, .document-booking-group h4 { break-after: avoid; }
   .document-action { min-height: 0; margin-block-start: 1.5mm; }
   .document-resources { display: block; margin-block-start: 2mm; }
   .document-gallery + .document-resource-links { margin-block-start: var(--space-2); }

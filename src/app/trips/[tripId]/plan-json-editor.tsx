@@ -87,7 +87,7 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
   }
 
   function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    const clipboardText = event.clipboardData.getData("text/plain");
+    const clipboardText = event.clipboardData?.getData("text/plain");
     if (!clipboardText) return;
     const { value, selectionStart, selectionEnd } = event.currentTarget;
     const fixed = repairedText(value.slice(0, selectionStart) + clipboardText + value.slice(selectionEnd));

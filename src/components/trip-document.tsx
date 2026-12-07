@@ -115,13 +115,13 @@ function bookingRooms(booking: BookingRecord, costs: MoneyEntryRecord[]) {
   const rooms = booking.rooms ?? [];
   const linkedIds = new Set(rooms.map(room => room.costId));
   return rooms.map(room => {
+    if (room.costId) return { room, cost: costs.find(cost => cost.id === room.costId) };
+
+    // Older plans may have a room price whose only link is its generated title.
     const title = stayRoomCostTitle(booking.title, room.title);
     const matches = costs.filter(cost => !linkedIds.has(cost.id) && cost.title === title);
     const uniqueTitle = rooms.every(other => other.id === room.id || stayRoomCostTitle(booking.title, other.title) !== title);
-    // Older plans may have a room price whose only link is its generated title.
-    const cost = room.costId
-      ? costs.find(cost => cost.id === room.costId)
-      : uniqueTitle && matches.length === 1 ? matches[0] : undefined;
+    const cost = uniqueTitle && matches.length === 1 ? matches[0] : undefined;
     return { room, cost };
   });
 }
@@ -168,7 +168,7 @@ export function TripDocument({
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
   });
   const indexDateFormat = new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short", timeZone: "UTC" });
-  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const distanceFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const date = (value: string) => dateFormat.format(new Date(`${value}T12:00:00Z`));
   const dateRange = (start: string, end: string | null) => end && end !== start ? `${date(start)} – ${date(end)}` : date(start);
   const dayLabel = (index: number) => translate(thai, "tripDocument", "dayIndex1", { "index1": index + 1 });
@@ -322,7 +322,7 @@ export function TripDocument({
                               {route && <p className="document-route">{route}</p>}
                               {isDrive && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null) && <p className="document-route document-drive-summary">
                                 {item.driveDurationMinutes !== null && <span><Clock3 size={13} aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
-                                {item.driveDistanceKm !== null && <span><Route size={13} aria-hidden="true" />{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.driveDistanceKm)} km</span>}
+                                {item.driveDistanceKm !== null && <span><Route size={13} aria-hidden="true" />{distanceFormat.format(item.driveDistanceKm)} km</span>}
                                 {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <span>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</span>}
                               </p>}
                               {directionsUrl && <a className="inline-action-link document-action" href={directionsUrl} target="_blank" rel="noopener noreferrer">
@@ -346,9 +346,11 @@ export function TripDocument({
             {hasBookings && (
               <section className="document-appendix" id="document-bookings" aria-labelledby="document-bookings-title">
                 <header className="document-section-heading"><h2 id="document-bookings-title">{bookingsLabel}</h2></header>
-                {trip.bookings.map(booking => {
+                {[...bookingsById.values()].map(({ booking, costs, rooms }) => {
                   const rentalPlaces = booking.kind === "RENTAL" ? rentalEndpoints(booking) : null;
                   const times = [booking.startTime, booking.endTime].filter(Boolean).join(" – ");
+                  const roomCostIds = new Set(rooms.map(({ cost }) => cost?.id));
+                  const otherCosts = costs.filter(cost => !roomCostIds.has(cost.id));
                   return (
                     <section className="document-booking" key={booking.id} id={`booking-${booking.id}`}>
                       <div className="document-booking-heading">
@@ -362,47 +364,37 @@ export function TripDocument({
                           {booking.vendor && <p className="document-route">{booking.vendor}</p>}
                         </div>
                       </div>
-                      {rentalPlaces ? <div className="document-booking-maps">
-                        <MapAction location={rentalPlaces.pickup.location} url={rentalPlaces.pickup.googleMapsUrl}
-                          label={translate(thai, "tripDocument", "pickup")} />
-                        <MapAction location={rentalPlaces.dropoff.location} url={rentalPlaces.dropoff.googleMapsUrl}
-                          label={translate(thai, "tripDocument", "return")} />
-                      </div> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
-                      {rentalPlaces && trip.moneyEntries.some(cost => cost.bookingId === booking.id) && <div className="document-rental-costs">
-                        <h4>{translate(locale, "tripDocument", "rentalCosts")}</h4>
-                        <ul role="list">{trip.moneyEntries.filter(cost => cost.bookingId === booking.id).map(cost => (
-                          <li key={cost.id}>
-                            <span>{cost.title}{cost.stage === "ESTIMATE" ? translate(thai, "tripDocument", "estimate") : ""}</span>
-                            <strong>{money(cost.amount, cost.currency)}</strong>
-                          </li>
-                        ))}</ul>
-                      </div>}
-                      {booking.rooms && booking.rooms.length > 0 && <div className="document-rooms">
-                        <h4>{translate(locale, "tripDocument", "rooms")}</h4>
-                        <ul role="list">{booking.rooms.map((room) => {
-                          const guests = room.travelerIds.flatMap((id) => travelersById.get(id) ?? []);
-                          const linkedRoomCost = room.costId
-                            ? trip.moneyEntries.find(cost => cost.id === room.costId)
-                            : null;
-                          // Older room-price entries may have the generated room title but no costId link.
-                          // Recover only an unambiguous exact match; never guess between duplicate room names.
-                          const matchingRoomCosts = trip.moneyEntries.filter(cost =>
-                            cost.bookingId === booking.id && cost.title === stayRoomCostTitle(booking.title, room.title),
-                          );
-                          const roomCost = linkedRoomCost ?? (matchingRoomCosts.length === 1 ? matchingRoomCosts[0] : null);
-                          return <li key={room.id}>
-                            <strong>{room.title}</strong>
-                            <span>{dateRange(room.startDate ?? booking.startDate, room.endDate ?? booking.endDate)}</span>
-                            {guests.length > 0
-                              ? <span>{guests.join(", ")}</span>
-                              : !shared && <span>{translate(locale, "tripDocument", "noRoomGuests")}</span>}
-                            {roomCost && <strong className="document-room-cost">{money(roomCost.amount, roomCost.currency)}</strong>}
-                          </li>;
-                        })}</ul>
-                      </div>}
-                      {booking.notes && <p className="document-notes">{booking.notes}</p>}
-                      <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
-                        photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />
+                      <div className="document-booking-body">
+                        {rentalPlaces ? <div className="document-booking-maps">
+                          <MapAction location={rentalPlaces.pickup.location} url={rentalPlaces.pickup.googleMapsUrl}
+                            label={translate(thai, "tripDocument", "pickup")} />
+                          <MapAction location={rentalPlaces.dropoff.location} url={rentalPlaces.dropoff.googleMapsUrl}
+                            label={translate(thai, "tripDocument", "return")} />
+                        </div> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
+                        {rooms.length > 0 && <div className="document-booking-group">
+                          <h4>{translate(locale, "tripDocument", "rooms")}</h4>
+                          <ul className="document-prices" role="list">{rooms.map(({ room, cost }) => {
+                            const guests = room.travelerIds.flatMap(id => travelersById.get(id) ?? []);
+                            return <li key={room.id} className="document-price-row">
+                              <div className="document-room-details">
+                                <strong>{room.title}</strong>
+                                <small>{dateRange(room.startDate ?? booking.startDate, room.endDate ?? booking.endDate)}</small>
+                                {guests.length > 0
+                                  ? <small>{guests.join(", ")}</small>
+                                  : !shared && <small>{translate(locale, "tripDocument", "noRoomGuests")}</small>}
+                              </div>
+                              {cost && <CostAmount cost={cost} locale={locale} />}
+                            </li>;
+                          })}</ul>
+                        </div>}
+                        {otherCosts.length > 0 && <div className="document-booking-group">
+                          <h4>{translate(locale, "tripDocument", "costs")}</h4>
+                          <CostRows costs={otherCosts.map(cost => ({ cost }))} locale={locale} />
+                        </div>}
+                        {booking.notes && <p className="document-notes">{booking.notes}</p>}
+                        <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
+                          photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />
+                      </div>
                     </section>
                   );
                 })}
@@ -414,11 +406,10 @@ export function TripDocument({
                 <header className="document-section-heading"><h2 id="document-costs-title">{costsLabel}</h2></header>
                 {trip.moneyEntries.map(cost => (
                   <div key={cost.id} className="document-cost">
-                    <div>
+                    <div className="document-price-row">
                       <h3>{cost.title}</h3>
-                      <small>{cost.stage === "ESTIMATE" ? (translate(thai, "tripDocument", "estimate_23522")) : (translate(thai, "tripDocument", "actual"))}{cost.scope === "REFERENCE" ? (translate(thai, "tripDocument", "referencePrice")) : ""}</small>
+                      <CostAmount cost={cost} locale={locale} showActual />
                     </div>
-                    <strong>{money(cost.amount, cost.currency)}</strong>
                     <Resources attachments={cost.attachments} />
                   </div>
                 ))}
