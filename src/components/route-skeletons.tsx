@@ -146,28 +146,34 @@ export function DocumentSkeleton({ shared = false }: { shared?: boolean }) {
         <div className="document-reading-content">
           {[0, 1, 2].map(day => <section className="document-day loading-doc-day" key={day}>
             <header className="document-section-heading">
-              <div className="document-section-title"><Skeleton className="loading-doc-date" /><Skeleton className="loading-day-title" /></div>
+              <div className="document-section-title"><Skeleton className="loading-day-title" /><Skeleton className="loading-doc-date" /></div>
             </header>
-            {[0, 1, 2].map(row => <div className={`document-stop loading-doc-row loading-doc-row--${row}`} key={row}>
+            <div className="document-stops">
+            {[0, 1, 2].map(row => <div className="document-stop" key={row}>
               <Skeleton className="document-marker loading-doc-marker" />
               <div className="document-stop-content">
-                <div className="loading-doc-entry-heading"><Skeleton className="loading-stop-title" /><Skeleton className="loading-doc-time" /></div>
+                <div className="document-entry-heading"><Skeleton className="loading-stop-title" /><Skeleton className="loading-doc-time" /></div>
                 <Skeleton className="loading-trip-meta" />
                 {row === 1 && <>
-                  <div className="loading-doc-price"><Skeleton /><Skeleton /></div>
-                  <div className="loading-doc-gallery"><Skeleton /><Skeleton /><Skeleton /></div>
+                  <div className="document-price-row loading-doc-price"><Skeleton /><Skeleton /></div>
+                  <div className="document-gallery loading-doc-gallery" data-photo-count="3"><Skeleton /><Skeleton /><Skeleton /></div>
                 </>}
               </div>
             </div>)}
+            </div>
           </section>)}
           <section className="document-appendix loading-doc-appendix">
             <header className="document-section-heading"><Skeleton className="loading-day-title" /></header>
             {[0, 1].map(booking => <div className="document-booking loading-doc-booking" key={booking}>
               <div className="document-booking-heading"><Skeleton className="document-marker loading-doc-marker" /><div><Skeleton className="loading-stop-title" /><Skeleton className="loading-trip-meta" /></div></div>
               <div className="document-booking-body">
-                <div className="loading-doc-room"><Skeleton /><div><Skeleton /><Skeleton /></div><Skeleton /></div>
-                <div className="loading-doc-room"><Skeleton /><div><Skeleton /><Skeleton /></div><Skeleton /></div>
-                <div className="loading-doc-gallery"><Skeleton /><Skeleton /><Skeleton /></div>
+                {[0, 1].map(room => (
+                  <div className="document-price-row loading-doc-room" key={room}>
+                    <div className="document-room-details"><Skeleton /><Skeleton /></div>
+                    <Skeleton />
+                  </div>
+                ))}
+                <div className="document-gallery loading-doc-gallery" data-photo-count="3"><Skeleton /><Skeleton /><Skeleton /></div>
               </div>
             </div>)}
           </section>
@@ -175,7 +181,7 @@ export function DocumentSkeleton({ shared = false }: { shared?: boolean }) {
             <header className="document-section-heading"><Skeleton className="loading-day-title" /></header>
             {[0, 1].map(cost => <div className="document-cost" key={cost}>
               <div className="document-price-row"><Skeleton className="loading-stop-title" /><div className="loading-doc-cost-amount"><Skeleton /><Skeleton /></div></div>
-              <div className="loading-doc-gallery"><Skeleton /><Skeleton /></div>
+              <div className="document-gallery loading-doc-gallery" data-photo-count="2"><Skeleton /><Skeleton /></div>
             </div>)}
           </section>
         </div>

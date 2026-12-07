@@ -280,7 +280,7 @@
 .document-stop-photo {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
   aspect-ratio: 3 / 2;
   border-radius: inherit;
   background: var(--surface-subtle);
@@ -316,7 +316,7 @@
 .document-booking-group .document-prices > li { padding-block: var(--space-2); }
 .document-room-details, .document-price { display: grid; gap: 2px; }
 .document-price { text-align: end; font-variant-numeric: tabular-nums; }
-.document-price strong { font-weight: 650; color: var(--secondary-foreground); white-space: nowrap; }
+.document-price strong { font-weight: 650; color: var(--secondary-foreground); }
 .document-price small, .document-room-details small { color: var(--muted-foreground); font-size: .85em; line-height: 1.4; }
 .document-price small { max-width: 19ch; justify-self: end; }
 .document-empty { padding-block: var(--space-5); color: var(--muted-foreground); font-size: 14px; }
@@ -334,16 +334,30 @@
   .document-index-days, .document-index-sections { display: grid; }
   .document-index-sections { padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 }
-@media screen and (min-width: 640px) {
-  .document-gallery[data-photo-count="5"] > :first-child { grid-area: 1 / 1 / span 2 / span 2; }
-}
 @media screen and (max-width: 639px) {
+  .trip-document-page { --document-inset: clamp(14px, 4.5vw, 24px); }
+  .document-toolbar { flex-wrap: nowrap; }
   .document-cover--photo { grid-template-columns: minmax(0, 1fr); }
-  .document-cover-photo { height: clamp(160px, 52vw, 265px); min-height: 0; border-radius: 0; }
+  .document-cover-copy { padding-block: var(--space-5); }
+  .document-cover h1 { font-size: clamp(30px, 8vw, 44px); }
+  .document-cover-photo { grid-row: 1; height: clamp(150px, 48vw, 265px); min-height: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+  .document-reading-layout { padding-block-start: var(--space-3); }
+  .document-index { display: grid; gap: var(--space-1); margin-block-end: var(--space-5); }
+  .document-index-days { min-width: 0; }
+  .document-index-sections { column-gap: var(--space-2); }
+  .document-index a { background: var(--surface-subtle); }
+  .document-section-title { display: grid; }
+  .document-entry-heading { display: grid; gap: var(--space-1); }
+  .document-gallery[data-photo-count="1"] { grid-template-columns: minmax(0, 1fr); }
   .document-gallery:not([data-photo-count="1"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .document-gallery[data-photo-count="3"] > :first-child,
   .document-gallery[data-photo-count="5"] > :first-child { grid-column: 1 / -1; }
   .document-stop { --document-marker-size: 28px; column-gap: var(--space-2); }
   .document-booking-body { padding-inline-start: 0; }
+  .document-booking-group { margin-block: var(--space-4); }
+  .document-price-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .document-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); text-align: start; }
+  .document-price small { max-width: none; }
 }
 @media screen and (max-width: 360px) {
   .document-toolbar > .brand { font-size: 18px; }
@@ -373,8 +387,8 @@
   .document-reading-content > :is(.document-day, .document-appendix) + :is(.document-day, .document-appendix) { margin-block-start: 8mm; }
   .document-stop { --document-marker-size: 7mm; --document-row-padding: 3mm; display: block; padding-inline-start: 10mm; }
   .document-stop > .document-marker { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
-  .document-stop, .document-booking, .document-gallery, .document-cost, .document-price-row { break-inside: avoid; }
-  .document-entry-heading, .document-booking-heading, .document-booking-group h4 { break-after: avoid; }
+  .document-price-row, .document-resource-photo { break-inside: avoid; }
+  .document-entry-heading, .document-booking-heading, .document-booking-group h4 { break-inside: avoid; break-after: avoid; }
   .document-action { min-height: 0; margin-block-start: 1.5mm; }
   .document-resources { display: block; margin-block-start: 2mm; }
   .document-gallery + .document-resource-links { margin-block-start: var(--space-2); }
@@ -391,43 +405,29 @@
 .loading-document .trip-document { padding: 0; }
 .loading-document .document-cover { min-height: 270px; }
 .loading-document .document-cover-copy { display: grid; align-content: center; gap: var(--space-4); }
-.loading-document .loading-doc-cover {
-  width: 100%;
-  min-height: 270px;
-  height: 100%;
-  max-height: 390px;
-  margin: 0;
-  border-radius: 0;
-}
 .loading-document .loading-doc-meta { margin: 0; }
-.loading-document .loading-doc-index { display: grid; gap: var(--space-2); align-content: start; }
-.loading-document .loading-doc-index .document-index-days,
-.loading-document .loading-doc-index .document-index-sections { display: grid; gap: var(--space-1); }
-.loading-document .loading-doc-index .document-index-sections { padding: 0; border: 0; }
-.loading-document .loading-doc-index .ui-skeleton { width: 100%; height: 44px; }
-.loading-document .loading-doc-day { margin: 0 0 clamp(36px, 6vw, 62px); }
-.loading-document .loading-doc-day .document-section-heading { margin-block-end: var(--space-2); }
+.loading-doc-index .ui-skeleton { height: 44px; border-radius: var(--radius-sm); }
+.loading-doc-index .document-index-days > * { flex: 0 0 70px; }
+.loading-doc-index-bookings { width: 104px; }
+.loading-doc-index-costs { width: 78px; }
 .loading-document .loading-doc-date { width: 84px; height: 13px; }
 .loading-document .loading-day-title { width: min(72%, 360px); height: 34px; margin: 0; }
-.loading-document .loading-doc-row { --document-row-padding: var(--space-3); }
-.loading-document .loading-doc-marker { align-self: start; margin-block-start: var(--document-row-padding); }
-.loading-document .loading-doc-time { width: 86px; height: 13px; margin-block-end: var(--space-2); }
-.loading-document .loading-doc-entry-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
-.loading-document .loading-doc-entry-heading .loading-stop-title { width: min(64%, 340px); }
-.loading-document .loading-doc-price { display: flex; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-2); }
+.loading-document .loading-doc-marker { align-self: start; }
+.loading-document .loading-doc-time { width: 64px; height: 13px; }
+.loading-document .document-entry-heading .loading-stop-title { width: min(64%, 340px); }
+.loading-document .loading-doc-price { margin-block-start: var(--space-2); }
 .loading-document .loading-doc-price > :first-child { width: min(52%, 240px); height: 14px; }
 .loading-document .loading-doc-price > :last-child { width: 90px; height: 14px; }
-.loading-document .loading-doc-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); max-width: 480px; margin-block-start: var(--space-3); }
+.loading-document .loading-doc-gallery { margin-block-start: var(--space-3); }
 .loading-document .loading-doc-gallery > * { aspect-ratio: 3 / 2; border-radius: var(--radius-sm); }
 .loading-document .loading-doc-appendix { margin-block-start: clamp(36px, 6vw, 62px); }
 .loading-document .loading-doc-booking { padding-block: var(--space-4); }
 .loading-document .loading-doc-booking + .loading-doc-booking { border-block-start: 1px solid var(--border); }
 .loading-document .loading-doc-booking .document-booking-body { display: grid; gap: var(--space-2); }
-.loading-document .loading-doc-room { display: grid; grid-template-columns: minmax(0, 1fr) 82px; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
-.loading-document .loading-doc-room > :first-child { display: none; }
-.loading-document .loading-doc-room > div { display: grid; gap: var(--space-2); }
-.loading-document .loading-doc-room > div > :first-child { width: min(45%, 220px); height: 14px; }
-.loading-document .loading-doc-room > div > :last-child { width: min(68%, 300px); height: 12px; }
+.loading-document .loading-doc-room { padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.loading-document .loading-doc-room .document-room-details { gap: var(--space-2); }
+.loading-document .document-room-details > :first-child { width: min(45%, 220px); height: 14px; }
+.loading-document .document-room-details > :last-child { width: min(68%, 300px); height: 12px; }
 .loading-document .loading-doc-room > :last-child { width: 82px; height: 14px; }
 .loading-document .loading-doc-cost-amount { display: grid; justify-items: end; gap: var(--space-2); }
 .loading-document .loading-doc-cost-amount > :first-child { width: 90px; height: 14px; }
@@ -436,15 +436,10 @@
 .loading-document .loading-trip-meta { width: min(68%, 260px); height: 12px; margin-block-start: var(--space-2); }
 @media screen and (max-width: 639px) {
   .loading-document .document-cover { min-height: 0; }
-  .loading-document .document-cover-copy { padding: 22px var(--document-inset); }
-  .loading-document .loading-doc-cover { min-height: 0; height: clamp(160px, 40vw, 240px); }
-  .loading-document .document-reading-layout { padding: var(--space-5) var(--document-inset); }
-  .loading-document .loading-doc-index { display: flex; }
-  .loading-document .loading-doc-index .document-index-days { display: flex; overflow: hidden; }
-  .loading-document .loading-doc-index .document-index-days > * { flex: 0 0 70px; height: 44px; border-radius: var(--radius-sm); }
-  .loading-document .loading-doc-index .document-index-sections { display: flex; flex-wrap: wrap; }
-  .loading-document .loading-doc-index .document-index-sections > * { height: 44px; border-radius: var(--radius-sm); }
-  .loading-document .loading-doc-index .loading-doc-index-bookings { width: 104px; }
-  .loading-document .loading-doc-index .loading-doc-index-costs { width: 78px; }
-  .loading-document .loading-doc-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .loading-doc-index .document-index-days { overflow: hidden; }
+  .loading-document .loading-doc-cost-amount { display: flex; align-items: baseline; }
+}
+@media screen and (max-width: 360px) {
+  .loading-document .loading-doc-save { width: 106px; }
+  .loading-document .loading-doc-title { width: 65px; }
 }
