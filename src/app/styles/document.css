@@ -357,3 +357,41 @@
   .document-cost, .document-rooms li { break-inside: avoid; }
   .document-separate-days .document-day { break-before: page; }
 }
+
+.loading-document .trip-document { padding: 0; }
+.loading-document .document-cover { min-height: 270px; }
+.loading-document .document-cover-copy { display: grid; align-content: center; gap: var(--space-4); }
+.loading-document .loading-doc-cover {
+  width: 100%;
+  min-height: 270px;
+  height: 100%;
+  max-height: 390px;
+  margin: 0;
+  border-radius: 0;
+}
+.loading-document .loading-doc-meta { margin: 0; }
+.loading-document .loading-doc-index { display: grid; gap: var(--space-2); align-content: start; }
+.loading-document .loading-doc-index .document-index-days,
+.loading-document .loading-doc-index .document-index-sections { display: grid; gap: var(--space-1); }
+.loading-document .loading-doc-index .document-index-sections { padding: 0; border: 0; }
+.loading-document .loading-doc-index .ui-skeleton { width: 100%; height: 44px; }
+.loading-document .loading-doc-day { margin: 0 0 clamp(36px, 6vw, 62px); }
+.loading-document .loading-doc-day .document-section-heading { margin-block-end: var(--space-2); }
+.loading-document .loading-doc-date { width: 84px; height: 13px; }
+.loading-document .loading-day-title { width: min(72%, 360px); height: 34px; margin: 0; }
+.loading-document .loading-doc-row { --document-row-padding: var(--space-3); }
+.loading-document .loading-doc-marker { align-self: start; margin-block-start: var(--document-row-padding); }
+.loading-document .loading-doc-time { width: 86px; height: 13px; margin-block-end: var(--space-2); }
+.loading-document .loading-stop-title { height: 19px; }
+.loading-document .loading-trip-meta { width: min(68%, 260px); height: 12px; margin-block-start: var(--space-2); }
+@media screen and (max-width: 639px) {
+  .loading-document .document-cover { min-height: 0; }
+  .loading-document .document-cover-copy { padding: 22px var(--document-inset); }
+  .loading-document .loading-doc-cover { min-height: 0; height: clamp(160px, 40vw, 240px); }
+  .loading-document .document-reading-layout { padding: var(--space-5) var(--document-inset); }
+  .loading-document .loading-doc-index { display: flex; }
+  .loading-document .loading-doc-index .document-index-days { display: flex; overflow: hidden; }
+  .loading-document .loading-doc-index .document-index-days > * { flex: 0 0 48px; height: 44px; }
+  .loading-document .loading-doc-index .document-index-sections { display: flex; padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--border); }
+  .loading-document .loading-doc-index .document-index-sections > * { width: 44px; height: 44px; }
+}

@@ -233,14 +233,10 @@
   .loading-document .document-toolbar { gap: 8px; }
   .loading-doc-title { width: min(25vw, 112px); }
   .loading-doc-action { width: 44px; height: 44px; }
-  .loading-document .trip-document { padding: 20px; }
-  .loading-doc-cover { width: 100%; height: 112px; margin-bottom: 22px; }
+  .loading-doc-cover { width: 100%; min-height: 0; height: clamp(160px, 40vw, 240px); max-height: none; }
   .loading-doc-trip-title { width: 90%; height: 38px; }
   .loading-doc-meta { gap: 10px; }
   .loading-doc-meta > * { width: 82px; }
-  .loading-doc-index { gap: 12px; }
-  .loading-doc-index > * { width: 70px; }
-  .loading-doc-row { grid-template-columns: 54px minmax(0, 1fr); gap: 12px; }
   .loading-user-row { grid-template-columns: 42px minmax(0, 1fr); gap: 12px; }
   .loading-user-avatar { width: 42px; height: 42px; }
   .loading-user-role { grid-column: 2; width: min(100%, 210px); height: 36px; }

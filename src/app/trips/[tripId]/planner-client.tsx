@@ -960,18 +960,18 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                   {dayTravelers.length > 0 && <ChevronDown aria-hidden="true" />}
                 </Button> : <ParticipantCount label={dayTravelerCount} heading={travelersHeading} people={dayTravelers} />}
               </div>}
-              {(canEdit || (selectedDayEntries.length > 0 && trip.travelers.length > 1)) && <div className="day-heading-actions">
-                {canEdit && selectedDayEntries.length > 0 && addStop}
-                {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
-                  <Select value={filterId} onValueChange={setTravelerFilter}>
-                    <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
-                    <SelectContent fitContent className="itinerary-traveler-options">
-                      <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
-                      {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>}
-                {canEdit && <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
+              {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
+                <Select value={filterId} onValueChange={setTravelerFilter}>
+                  <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
+                  <SelectContent fitContent className="itinerary-traveler-options">
+                    <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
+                    {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>}
+              {canEdit && <div className="day-heading-actions">
+                {selectedDayEntries.length > 0 && addStop}
+                <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
                   { label: translate(thai, "plannerClient", "editDay"), icon: Pencil, action: () => setEditor({ kind: "day", dayId: selectedDay.id }) },
                   { label: translate(thai, "plannerClient", "manageTripDates"), icon: CalendarDays, action: () => setDatesOpen(true) },
                   { label: translate(thai, "plannerClient", "addDayCost"), icon: Wallet, action: () => setEditor({ kind: "money", dayId: selectedDay.id }) },
@@ -991,13 +991,15 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                       () => deleteDay(trip.id, selectedDay.id),
                       translate(locale, "plannerClient", "dayDeleted"),
                     )}><Trash2 />{translate(thai, "plannerClient", "deleteDay")}</DropdownMenuItem>
-                </ItineraryOptions>}
+                </ItineraryOptions>
               </div>}
             </div>
           </div>
           {filterId === "all" && hasDriveSummary && <div className="drive-day-summary" role="note" aria-label={translate(thai, "plannerClient", "drivingForTheDay")}>
-            <CarFront aria-hidden="true" />
-            <strong>{translate(thai, "plannerClient", "drivingForTheDay")}</strong>
+            <span className="drive-day-summary-label">
+              <CarFront aria-hidden="true" />
+              <strong>{translate(thai, "plannerClient", "drivingForTheDay")}</strong>
+            </span>
             {driveTotalMinutes > 0 && <span>{formatDriveDuration(driveTotalMinutes, locale)}</span>}
             {driveTotalDistance > 0 && <span>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(driveTotalDistance)} km</span>}
             {driveTotalBuffer > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(driveTotalBuffer, locale) })}</small>}

@@ -857,7 +857,8 @@ button.timeline-cost-label:focus-visible { outline: 2px solid var(--ring); outli
 .day-heading-copy > .day-heading-date { margin: 0 0 4px; }
 .day-heading-copy svg { flex: none; align-self: center; }
 .drive-day-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: var(--space-3); padding-inline-start: 11px; border-inline-start: 3px solid var(--tone-river); color: var(--muted-foreground); font-size: 13px; font-variant-numeric: tabular-nums; }
-.drive-day-summary > svg { width: 16px; height: 16px; color: var(--tone-river); }
+.drive-day-summary-label { display: inline-flex; align-items: center; gap: 8px; }
+.drive-day-summary-label > svg { flex: none; width: 16px; height: 16px; color: var(--tone-river); }
 .drive-day-summary strong { color: var(--foreground); font-weight: 600; }
 .drive-day-summary small { color: var(--muted-foreground); font-size: 12px; }
 .day-heading-actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
@@ -909,17 +910,28 @@ button.timeline-cost-label:focus-visible { outline: 2px solid var(--ring); outli
     padding-block: var(--space-2);
   }
   .day-heading[data-date-only]:not([data-single-day]) { grid-template-areas: "people actions"; }
+  .day-heading:has(> .itinerary-traveler-filter) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "title title" "people filter";
+  }
+  .day-heading[data-date-only]:not([data-single-day]):has(> .itinerary-traveler-filter) {
+    grid-template-areas: "people filter";
+  }
   .day-heading[data-date-only]:not([data-single-day]) .day-heading-copy,
   .day-heading:not([data-single-day]) [data-date-title] { @apply sr-only; }
   .day-heading-copy h3 { font-size: clamp(20px, 5.2vw, 25px); }
   .day-heading .add-stop-top {
+    flex: 1;
     min-height: var(--target);
     padding-inline: 10px;
     border-radius: var(--radius-sm);
     font-size: 13px;
   }
-  .day-attendees .day-attendance-button { height: auto; min-width: var(--target); min-height: var(--target); padding-block: 6px; text-align: start; white-space: normal; }
+  .day-attendees .day-attendance-button { height: auto; min-width: var(--target); max-width: 100%; min-height: var(--target); margin-inline-start: 0; padding-block: 6px; text-align: start; white-space: normal; }
   .day-attendees .day-attendance-button > span { min-width: 0; overflow-wrap: anywhere; }
+  .day-heading-actions { gap: var(--space-2); }
+  .day-heading:has(> .itinerary-traveler-filter) .day-heading-actions { grid-area: auto / 1 / auto / -1; }
+  .drive-day-summary-label { flex-basis: 100%; }
   .day-empty-state { padding-block: var(--space-8) calc(var(--space-8) + var(--space-2)); }
 }
 
@@ -1196,14 +1208,24 @@ button.stay-room-name:focus-visible { outline: 2px solid var(--ring); outline-of
 .stay-room-price-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block-start: var(--space-3); }
 .stay-room-price-fields > label { max-width: 360px; }
 .stay-room-price-fields [data-slot="select-trigger"] { width: 100%; min-height: var(--target); }
-.itinerary-traveler-filter { display: inline-flex; min-width: 0; }
+.itinerary-traveler-filter { grid-area: filter; display: inline-flex; justify-content: flex-end; min-width: 0; }
 .itinerary-traveler-trigger[data-slot="select-trigger"] { width: auto; max-width: 180px; min-height: var(--target); padding-inline: 8px; border-color: transparent; background: transparent; }
 .itinerary-traveler-options[data-slot="select-content"] { min-width: min(220px, var(--radix-select-content-available-width)); }
 .itinerary-traveler-trigger[data-slot="select-trigger"]:hover,
 .itinerary-traveler-trigger[data-slot="select-trigger"][data-state="open"] { background: var(--muted); }
+@media (width > 760px) {
+  .day-heading:has(> .itinerary-traveler-filter) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "title filter actions" "people filter actions";
+  }
+}
 @media (max-width: 760px) {
-  .day-heading-actions { flex-wrap: wrap; }
-  .itinerary-traveler-trigger[data-slot="select-trigger"] { max-width: 132px; min-height: 44px; font-size: 13px; }
+  .itinerary-traveler-trigger[data-slot="select-trigger"] {
+    max-width: 100%;
+    border-color: var(--border);
+    background: var(--card);
+    font-size: 13px;
+  }
 }
 .itinerary-filter-empty { padding-block: var(--space-4); color: var(--muted-foreground); }
 .split-plan { margin-block: var(--space-3); padding-inline: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-subtle); }

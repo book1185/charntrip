@@ -127,8 +127,35 @@ export function DocumentSkeleton() {
   return <main className="trip-document-page route-loading loading-document" aria-busy="true">
     <LoadingStatus />
     <div className="document-toolbar"><BrandLockup /><Skeleton className="loading-doc-title" /><Skeleton className="loading-doc-action" /></div>
-    <article className="trip-document"><Skeleton className="loading-doc-cover" /><Skeleton className="loading-doc-trip-title" /><div className="loading-doc-meta"><Skeleton /><Skeleton /><Skeleton /></div><div className="loading-doc-index"><Skeleton /><Skeleton /><Skeleton /></div>
-      {[0, 1, 2].map((day) => <section className="loading-doc-day" key={day}><Skeleton className="loading-day-title" /><div className="loading-doc-row"><Skeleton className="loading-doc-time" /><div><Skeleton className="loading-stop-title" /><Skeleton className="loading-trip-meta" /></div></div><div className="loading-doc-row"><Skeleton className="loading-doc-time" /><div><Skeleton className="loading-stop-title loading-stop-title-short" /><Skeleton className="loading-trip-meta" /></div></div></section>)}
+    <article className="trip-document">
+      <header className="document-cover document-cover--photo">
+        <div className="document-cover-copy">
+          <Skeleton className="loading-doc-trip-title" />
+          <div className="document-meta loading-doc-meta"><Skeleton /><Skeleton /><Skeleton /></div>
+        </div>
+        <Skeleton className="document-cover-photo loading-doc-cover" />
+      </header>
+      <div className="document-reading-layout" data-index>
+        <nav className="document-index loading-doc-index" aria-hidden="true">
+          <div className="document-index-days">{[0, 1, 2, 3].map(day => <Skeleton key={day} />)}</div>
+          <div className="document-index-sections"><Skeleton /><Skeleton /></div>
+        </nav>
+        <div className="document-reading-content">
+          {[0, 1, 2].map(day => <section className="document-day loading-doc-day" key={day}>
+            <header className="document-section-heading">
+              <div className="document-section-title"><Skeleton className="loading-doc-date" /><Skeleton className="loading-day-title" /></div>
+            </header>
+            {[0, 1, 2].map(row => <div className="document-stop loading-doc-row" key={row}>
+              <Skeleton className="document-marker loading-doc-marker" />
+              <div className="document-stop-content">
+                <Skeleton className="loading-doc-time" />
+                <Skeleton className={`loading-stop-title${row === 2 ? " loading-stop-title-short" : ""}`} />
+                <Skeleton className="loading-trip-meta" />
+              </div>
+            </div>)}
+          </section>)}
+        </div>
+      </div>
     </article>
   </main>;
 }

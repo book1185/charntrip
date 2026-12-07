@@ -6,8 +6,9 @@ import { TravelIllustration } from "@/components/travel-illustration";
 import { rentalEndpoints } from "@/lib/rental-booking";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
-import { isPhotoResourceUrl, resourceDisplayLabel } from "@/lib/resource-urls";
+import { firstPhotoUrl, isPhotoResourceUrl, resourceDisplayLabel } from "@/lib/resource-urls";
 import { TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
+import { stayRoomCostTitle } from "@/app/trips/[tripId]/planner-money";
 
 function safeHref(value: string | null) {
   return value && /^(https?:\/\/|\/(?![\\/]))/.test(value) ? value : undefined;
@@ -206,6 +207,12 @@ export function TripDocument({
                           const place = rentalPlaces
                             ? (day.date === booking.startDate ? rentalPlaces.pickup.location : day.date === booking.endDate ? rentalPlaces.dropoff.location : null)
                             : booking.location || booking.vendor;
+                          const bookingPhotoUrl = firstPhotoUrl(booking.imageUrl, booking.links)
+                            ?? booking.attachments.find(file => Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType))?.url
+                            ?? null;
+                          const stayCosts = booking.kind === "STAY" && day.date === booking.startDate
+                            ? trip.moneyEntries.filter(cost => cost.bookingId === booking.id)
+                            : [];
                           const timing = bookingTiming(booking, day.date, thai);
                           return (
                             <li className="document-stop" key={`booking-${booking.id}`}>
@@ -217,6 +224,18 @@ export function TripDocument({
                                 {rentalPlaces && sameDay && rentalPlaces.dropoff !== rentalPlaces.pickup && rentalPlaces.dropoff.location && (
                                   <p className="document-route">{translate(thai, "tripDocument", "return")} · {rentalPlaces.dropoff.location}</p>
                                 )}
+                                <Resources imageUrl={bookingPhotoUrl}
+                                  photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />
+                                {stayCosts.map(cost => {
+                                  const room = booking.rooms?.find(({ costId }) => costId === cost.id);
+                                  const roomTitle = room && cost.title === stayRoomCostTitle(booking.title, room.title) ? room.title : cost.title;
+                                  return (
+                                    <p key={cost.id} className="document-inline-cost">
+                                      <span>{roomTitle}{cost.stage === "ESTIMATE" ? translate(thai, "tripDocument", "estimate") : ""}</span>
+                                      <strong>{money(cost.amount, cost.currency)}</strong>
+                                    </p>
+                                  );
+                                })}
                                 <a className="inline-action-link document-action document-booking-link" href={`#booking-${booking.id}`}>
                                   <span>{translate(thai, "tripDocument", "viewBooking")}</span>
                                 </a>
