@@ -39,9 +39,13 @@ export function DocumentToolbar({
     setPrinting(true);
     try {
       await document.fonts.ready;
-      await Promise.all(Array.from(document.images).map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
-        img.addEventListener("load", resolve, { once: true }); img.addEventListener("error", resolve, { once: true }); setTimeout(resolve, 5000);
-      })));
+      await Promise.all(Array.from(document.images, async (img) => {
+        img.loading = "eager";
+        await Promise.race([
+          img.decode().catch(() => undefined),
+          new Promise<void>(resolve => window.setTimeout(resolve, 5000)),
+        ]);
+      }));
       const previousTitle = document.title;
       document.title = `${tripTitle} — itinerary`;
       try { window.print(); } finally { document.title = previousTitle; }
