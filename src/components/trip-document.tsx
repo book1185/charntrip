@@ -1,10 +1,11 @@
 import { translate } from "@/lib/messages";
-import { CalendarDays, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound, Wallet } from "lucide-react";
+import { CalendarDays, CarFront, Clock3, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound, Wallet } from "lucide-react";
 import type { AttachmentRecord, BookingRecord, LinkRecord, TripRecord } from "@/app/trips/[tripId]/types";
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
 import { rentalEndpoints } from "@/lib/rental-booking";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
+import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
 import { decodeResourceLabel, inferResourceUrlKind, resourceDisplayLabel } from "@/lib/resource-urls";
 
 function safeHref(value: string | null) {
@@ -102,7 +103,7 @@ export function TripDocument({
       <DocumentToolbar tripId={trip.id} tripTitle={trip.title} shared={shared} thai={thai} expiresAt={expiresAt} hasDays={trip.days.length > 0} />
 
       <article className="trip-document" aria-labelledby="document-title">
-        <header className="document-cover">
+        <header className={`document-cover${coverHref ? " document-cover--photo" : ""}`}>
           <h1 id="document-title">{trip.title}</h1>
           <div className="document-meta">
             {trip.location && <span><MapPin size={16} aria-hidden="true" />{trip.location}</span>}
@@ -194,6 +195,8 @@ export function TripDocument({
                     const { item } = entry;
                     const imageHref = safeHref(item.imageUrl);
                     const route = [item.origin, item.destination].filter(Boolean).join(" → ");
+                    const isDrive = item.category === "TRANSPORT" && item.transportMode === "CAR";
+                    const directionsUrl = isDrive ? googleMapsDrivingDirectionsUrl(item.origin ?? "", item.destination ?? "") : null;
                     return (
                       <li className="document-stop" key={`item-${item.id}`}>
                         <div className="document-time">
@@ -205,6 +208,14 @@ export function TripDocument({
                         <div className="document-stop-content">
                           <h3>{item.title}</h3>
                           {route && <p className="document-route">{route}</p>}
+                          {isDrive && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null) && <p className="document-route document-drive-summary">
+                            {item.driveDurationMinutes !== null && <span><Clock3 size={13} aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
+                            {item.driveDistanceKm !== null && <span><Route size={13} aria-hidden="true" />{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.driveDistanceKm)} km</span>}
+                            {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <span>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</span>}
+                          </p>}
+                          {directionsUrl && <a className="inline-action-link document-action" href={directionsUrl} target="_blank" rel="noopener noreferrer">
+                            <CarFront size={14} aria-hidden="true" /><span>{translate(locale, "plannerClient", "openDrivingDirections")}</span><ExternalLink className="document-action-end" size={13} aria-hidden="true" />
+                          </a>}
                           <MapAction location={item.location} url={item.googleMapsUrl} />
                           {item.notes && <p className="document-notes">{item.notes}</p>}
                           {imageHref && (

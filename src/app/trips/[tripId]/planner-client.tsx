@@ -1,6 +1,7 @@
 "use client";
 
 import { estimatedRentalDays, rentalEndpoints } from "@/lib/rental-booking";
+import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
 import { getMessages, translate } from "@/lib/messages";
 import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -21,6 +22,7 @@ import { DropdownMenu, DropdownMenuTrigger, OverflowMenuTrigger, DropdownMenuCon
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
 import { AttachedFiles, TimelineResources } from "@/components/file-attachments-field";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -44,6 +46,7 @@ import type { BookingRecord, DayRecord, EditorState, ItemRecord, MoneyEntryRecor
 type Props = {
   trip: TripRecord;
   canEdit: boolean;
+  canManage: boolean;
   locale: string;
 };
 
@@ -60,7 +63,25 @@ const tabs = [
 
 type PlannerTab = (typeof tabs)[number]["id"];
 
-type AddItemChoice = { kind: "item" } | { kind: "booking"; bookingKind: "STAY" | "RENTAL" | "PASS" };
+type AddItemChoice = { kind: "item" } | { kind: "drive" } | { kind: "booking"; bookingKind: "STAY" | "RENTAL" | "PASS" };
+
+function ParticipantCount({ label, heading, people }: {
+  label: string;
+  heading: string;
+  people: TripRecord["travelers"];
+}) {
+  if (!people.length) return <span>{label}</span>;
+
+  return <Popover>
+    <PopoverTrigger asChild>
+      <button type="button" className="participant-count">{label}<ChevronDown size={12} aria-hidden="true" /></button>
+    </PopoverTrigger>
+    <PopoverContent className="participant-list" align="start" aria-label={heading}>
+      <p>{heading}</p>
+      <ul>{people.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
+    </PopoverContent>
+  </Popover>;
+}
 
 function AddPlannerItem({
   locale,
@@ -90,6 +111,7 @@ function AddPlannerItem({
     <DropdownMenuContent align="start" className="add-item-menu">
       {includePlace && <>
         <DropdownMenuItem onSelect={() => choose({ kind: "item" })}><MapPin aria-hidden="true" />{translate(thai, "plannerClient", "placeOrActivity")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => choose({ kind: "drive" })}><CarFront aria-hidden="true" />{translate(thai, "plannerClient", "addDrive")}</DropdownMenuItem>
         <DropdownMenuSeparator />
       </>}
       <DropdownMenuItem onSelect={() => choose({ kind: "booking", bookingKind: "STAY" })}><BedDouble aria-hidden="true" />{translate(thai, "plannerClient", "stayBooking")}</DropdownMenuItem>
@@ -275,15 +297,17 @@ function plannerHeaderHeight() {
   return document.querySelector('.app-header[data-page="trip"]')?.getBoundingClientRect().height ?? 0;
 }
 
-export function PlannerClient({ trip, canEdit, locale }: Props) {
+export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const routeTripId = pathname.split("/")[2];
   const switchingTrip = Boolean(routeTripId && routeTripId !== trip.id);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PlannerTab>("itinerary");
+  const [tabsHidden, setTabsHidden] = useState(false);
   const tabsRoot = useRef<HTMLDivElement>(null);
   const tabsList = useRef<HTMLDivElement>(null);
+  const lastScrollY = useRef(0);
   const tabScrollOffsets = useRef<Partial<Record<PlannerTab, number>>>({});
   const pendingTabOffset = useRef<number | null>(null);
   const [requestedDayId, setSelectedDayId] = useState<string | null>(trip.days[0]?.id ?? null);
@@ -313,18 +337,47 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
   }, []);
 
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      const delta = currentY - lastScrollY.current;
+      const pageBottom = document.documentElement.scrollHeight - window.innerHeight - currentY;
+      lastScrollY.current = currentY;
+
+      if (currentY < 56 || pageBottom < 72 || delta < -7) {
+        setTabsHidden(false);
+      } else if (delta > 9 && currentY > 96) {
+        setTabsHidden(true);
+      }
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (tabsList.current?.contains(event.target as Node)) setTabsHidden(false);
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, []);
+
   const selectedDay = trip.days.find((day) => day.id === requestedDayId) ?? trip.days[0] ?? null;
   const selectedDayId = selectedDay?.id ?? null;
   const attendanceDay = trip.days.find(({ id }) => id === dayAttendanceDraft?.dayId);
   const thai = locale === "th";
   const hasTravelers = trip.travelers.length > 0;
+  const hasTripOverviewContent = Boolean(trip.coverImageUrl || trip.attachments.length > 0);
   const optionLabels = getMessages(locale).copy.plannerOptions;
   const transportModeLabels: Readonly<Record<string, string>> = optionLabels.transportModes;
   const addTravelerLabel = translate(thai, "plannerClient", "addTraveler");
   const chooseTravelersLabel = translate(thai, "plannerClient", "chooseTravelers");
   const dayTravelers = selectedDay ? attendees(selectedDay.travelerIds) : [];
-  const dayTravelerCount = translate(locale, "plannerClient", dayTravelers.length === 1 ? "travelerCountOne" : "travelerCountMany", { count: dayTravelers.length });
-  const tripTravelerCount = translate(locale, "plannerClient", trip.travelers.length === 1 ? "travelerCountOne" : "travelerCountMany", { count: trip.travelers.length });
+  const dayTravelerCount = participantLabel(dayTravelers.length);
+  const tripTravelerCount = participantLabel(trip.travelers.length);
+  const travelersHeading = translate(locale, "plannerClient", "travelers");
+  const guestsHeading = translate(locale, "plannerClient", "bookingGuests");
   const tripDates = formatTripRange(trip.startsOn, trip.endsOn, locale);
   const activeBookings = trip.bookings.filter((booking) => booking.status === "ACTIVE");
   const cancelledBookings = trip.bookings.filter((booking) => booking.status === "CANCELLED");
@@ -341,6 +394,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     const positionByRef = new Map(orderDraft.refs.map((ref, index) => [ref, index]));
     selectedDayEntries.sort((a, b) => (positionByRef.get(a.ref) ?? a.position) - (positionByRef.get(b.ref) ?? b.position));
   }
+  const dayDrives = selectedDayEntries.flatMap((entry) => entry.kind === "item" && entry.item.category === "TRANSPORT" && entry.item.transportMode === "CAR" ? [entry.item] : []);
+  const driveTotalMinutes = dayDrives.reduce((total, item) => total + (item.driveDurationMinutes ?? 0), 0);
+  const driveTotalDistance = dayDrives.reduce((total, item) => total + (item.driveDistanceKm ?? 0), 0);
+  const driveTotalBuffer = dayDrives.reduce((total, item) => total + (item.driveBufferMinutes ?? 0), 0);
+  const hasDriveSummary = dayDrives.some((item) => item.driveDurationMinutes !== null || item.driveDistanceKm !== null);
   const filterId = trip.travelers.some(({ id }) => id === travelerFilter) ? travelerFilter : "all";
   const matchesTraveler = (entry: TimelineEntry) => {
     if (filterId === "all" || !selectedDay) return true;
@@ -379,6 +437,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
   function changeTab(value: string) {
     const nextTab = value as PlannerTab;
     if (nextTab === activeTab) return;
+    setTabsHidden(false);
     const scrolledToPanel = rememberTabScroll();
     pendingTabOffset.current = usesBottomTabs()
       ? tabScrollOffsets.current[nextTab] ?? (scrolledToPanel ? -12 : null)
@@ -408,8 +467,89 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "nearest" });
     });
+
     return () => cancelAnimationFrame(frame);
   }, [activeTab, selectedDayId, sourceTarget]);
+
+  function locationAtEntry(entry: TimelineEntry, side: "from" | "to") {
+    if (entry.kind === "item") {
+      if (entry.item.category === "TRANSPORT") {
+        return side === "from"
+          ? entry.item.destination || entry.item.location || entry.item.origin || ""
+          : entry.item.origin || entry.item.location || entry.item.destination || "";
+      }
+      return entry.item.location ?? "";
+    }
+    const booking = entry.booking;
+    if (booking.kind === "RENTAL" && selectedDay?.date === booking.endDate) {
+      return booking.returnLocation || booking.location || "";
+    }
+    return booking.location ?? "";
+  }
+
+  function driveArrivalTargetAfter(entryIndex: number, day: DayRecord) {
+    const next = selectedDayEntries.slice(entryIndex + 1)
+      .find((candidate) => matchesTraveler(candidate) && locationAtEntry(candidate, "to").trim());
+    if (!next) return undefined;
+    const time = next.kind === "item" ? next.item.startTime
+      : day.date === next.booking.startDate
+        ? next.booking.startTime ?? (next.booking.startDate === next.booking.endDate ? next.booking.endTime : null)
+        : day.date === next.booking.endDate ? next.booking.endTime : null;
+    return time ? { time, title: next.kind === "item" ? next.item.title : next.booking.title } : undefined;
+  }
+
+  function editItemAtEntry(item: ItemRecord, entryIndex: number, day: DayRecord) {
+    const isDrive = item.category === "TRANSPORT" && item.transportMode === "CAR";
+    setEditor({
+      kind: "item",
+      dayId: item.dayId,
+      item,
+      driveArrivalTarget: isDrive ? driveArrivalTargetAfter(entryIndex, day) : undefined,
+    });
+  }
+
+  function driveRouteNeedsReview(item: ItemRecord, entryIndex: number) {
+    const previousLocation = selectedDayEntries.slice(0, entryIndex).reverse()
+      .map((entry) => locationAtEntry(entry, "from").trim()).find(Boolean) ?? "";
+    const nextLocation = selectedDayEntries.slice(entryIndex + 1)
+      .map((entry) => locationAtEntry(entry, "to").trim()).find(Boolean) ?? "";
+    const normalize = (place: string) => place.trim().replace(/\s+/g, " ").toLocaleLowerCase(locale);
+    return Boolean(
+      (previousLocation && normalize(previousLocation) !== normalize(item.origin ?? ""))
+      || (nextLocation && normalize(nextLocation) !== normalize(item.destination ?? "")),
+    );
+  }
+
+  function driveEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string }): EditorState {
+    return {
+      kind: "item",
+      dayId,
+      insertAfterRef,
+      driveArrivalTarget,
+      draft: {
+        dayId,
+        title: translate(thai, "plannerClient", "drive"),
+        category: "TRANSPORT",
+        transportMode: "CAR",
+        origin,
+        destination,
+        attendanceMode: "FOLLOW_DAY",
+      },
+    };
+  }
+
+  function addDriveAfter(entry: TimelineEntry, entryIndex: number) {
+    if (!selectedDay) return;
+    const next = selectedDayEntries.slice(entryIndex + 1)
+      .find((candidate) => matchesTraveler(candidate) && locationAtEntry(candidate, "to").trim());
+    setEditor(driveEditor(
+      selectedDay.id,
+      locationAtEntry(entry, "from"),
+      next ? locationAtEntry(next, "to") : "",
+      entry.ref,
+      driveArrivalTargetAfter(entryIndex, selectedDay),
+    ));
+  }
 
   function renderTimelineCosts(costs: MoneyEntryRecord[], parentTitle?: string, rooms?: BookingRecord["rooms"]) {
     if (!costs.length) return null;
@@ -660,17 +800,51 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
     return booking.kind === "PASS" ? (translate(thai, "plannerClient", "validToday")) : (translate(thai, "plannerClient", "rentalInProgress"));
   }
 
+  function scheduledStartAtEntry(entry: TimelineEntry, day: DayRecord) {
+    if (entry.kind === "item") return entry.item.startTime ?? entry.item.endTime;
+    const booking = entry.booking;
+    if (day.date === booking.startDate) return booking.startTime ?? (booking.startDate === booking.endDate ? booking.endTime : null);
+    return day.date === booking.endDate ? booking.endTime : null;
+  }
+
+  function driveConnectionWarning(item: ItemRecord, entryIndex: number, day: DayRecord) {
+    if (!item.startTime || !item.driveDurationMinutes) return null;
+    const next = selectedDayEntries.slice(entryIndex + 1).filter(matchesTraveler).flatMap((entry) => {
+      const time = scheduledStartAtEntry(entry, day);
+      return time ? [{ entry, time }] : [];
+    })[0];
+    if (!next) return null;
+    const [departureHour, departureMinute] = item.startTime.split(":").map(Number);
+    const [nextHour, nextMinute] = next.time.split(":").map(Number);
+    const availableMinutes = nextHour * 60 + nextMinute - (departureHour * 60 + departureMinute);
+    const remainingMinutes = availableMinutes - item.driveDurationMinutes - (item.driveBufferMinutes ?? 0);
+    if (remainingMinutes < 0) return { type: "late", minutes: Math.abs(remainingMinutes), title: next.entry.kind === "item" ? next.entry.item.title : next.entry.booking.title };
+    if (remainingMinutes < 15) return { type: "tight", minutes: remainingMinutes, title: next.entry.kind === "item" ? next.entry.item.title : next.entry.booking.title };
+    return null;
+  }
+
   function attendees(ids: string[]) {
     return ids.map((id) => trip.travelers.find((traveler) => traveler.id === id)).filter(Boolean) as TripRecord["travelers"];
+  }
+
+  function participantLabel(count: number, guests = false) {
+    const key = guests
+      ? (count === 1 ? "guestCountOne" : "guestCountMany")
+      : (count === 1 ? "travelerCountOne" : "travelerCountMany");
+    return translate(locale, "plannerClient", key, { count });
   }
 
   const addStop = canEdit && selectedDay && <AddPlannerItem
     locale={locale}
     label={translate(thai, "plannerClient", "addItem")}
     className="add-stop-top"
-    onChoose={(trigger, choice) => openEditor(trigger, choice.kind === "item"
-      ? { kind: "item", dayId: selectedDay.id }
-      : { kind: "booking", bookingKind: choice.bookingKind })}
+    onChoose={(trigger, choice) => {
+      if (choice.kind === "item") openEditor(trigger, { kind: "item", dayId: selectedDay.id });
+      else if (choice.kind === "drive") {
+        const previous = selectedDayEntries.at(-1);
+        openEditor(trigger, driveEditor(selectedDay.id, previous ? locationAtEntry(previous, "from") : "", "", previous?.ref));
+      } else openEditor(trigger, { kind: "booking", bookingKind: choice.bookingKind });
+    }}
   />;
 
   return (
@@ -686,20 +860,20 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               {hasTravelers && <span title={tripTravelerCount} aria-label={tripTravelerCount}><Users size={16} aria-hidden="true" />{trip.travelers.length}</span>}
             </div>}
           </div>
-          <Button type="button" variant="outline" size="icon" className="trip-overview-toggle"
+          {hasTripOverviewContent && <Button type="button" variant="outline" size="icon" className="trip-overview-toggle"
             aria-label={translate(locale, "plannerClient", "tripOverview")} aria-expanded={overviewOpen}
             aria-controls="trip-overview" onClick={() => setOverviewOpen((open) => !open)}>
             <ChevronDown aria-hidden="true" />
-          </Button>
+          </Button>}
         </div>
         <div className="trip-plan-actions" role="group" aria-label={translate(thai, "plannerClient", "tripActions")}>
-          <TripExport tripId={trip.id} canShare={canEdit} thai={thai} />
+          <TripExport tripId={trip.id} canShare={canManage} thai={thai} />
           {canEdit && (
             <ItineraryOptions showLabel label={translate(thai, "plannerClient", "tripOptions")} items={[
               { label: translate(thai, "plannerClient", "editTripDetails"), icon: Pencil, action: () => setEditor({ kind: "trip" }) },
               { label: translate(thai, "aiPlanner", "planWithAi"), icon: MessageSquareText, action: () => setAiOpen(true) },
               { label: translate(thai, "plannerClient", "editJson"), icon: FileJson, action: () => setJsonOpen(true) },
-            ]} dangerItem={{ label: translate(thai, "plannerClient", "deleteTrip"), icon: Trash2, action: () => setConfirmation({
+            ]} dangerItem={canManage ? { label: translate(thai, "plannerClient", "deleteTrip"), icon: Trash2, action: () => setConfirmation({
               title: translate(thai, "plannerClient", "deleteTripConfirm", { title: trip.title }),
               description: translate(thai, "plannerClient", "deleteTripDescription"),
               actionLabel: translate(thai, "plannerClient", "deleteTrip"),
@@ -712,17 +886,17 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 router.replace("/trips");
                 return { ok: true };
               },
-            }) }} />
+            }) } : undefined} />
           )}
         </div>
-        <div className="trip-overview" id="trip-overview">
+        {hasTripOverviewContent && <div className="trip-overview" id="trip-overview">
           <AttachedFiles attachments={trip.attachments} />
           {trip.coverImageUrl && <div className="trip-hero-media"><ImageFallback src={trip.coverImageUrl} alt={trip.title} className="trip-hero-image" /></div>}
-        </div>
+        </div>}
       </section>
 
       <Tabs ref={tabsRoot} value={activeTab} onValueChange={changeTab}>
-        <TabsList ref={tabsList} className="planner-tabs" aria-label={translate(thai, "plannerClient", "tripSections")}>
+        <TabsList ref={tabsList} className="planner-tabs" data-scroll-hidden={tabsHidden || undefined} aria-label={translate(thai, "plannerClient", "tripSections")}>
           {tabs.map(({ id, icon: Icon }) => (
             <TabsTrigger className="planner-tab" value={id} key={id}>
               <span className="planner-tab-icon"><Icon size={18} aria-hidden="true" /></span>
@@ -746,8 +920,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 {selectedDay.route && <p><Route size={14} aria-hidden="true" />{selectedDay.route}</p>}
               </div>
               {(canEdit || dayTravelers.length > 0) && <div className="day-attendees">
-                {canEdit ? <Button variant="ghost" className="day-attendance-button" type="button" onClick={(event) => openAttendance(selectedDay, event.currentTarget)} aria-label={dayTravelers.length ? dayTravelerCount : hasTravelers ? chooseTravelersLabel : addTravelerLabel}><Users aria-hidden="true" />{dayTravelers.length ? <span className="day-attendance-label">{dayTravelerCount}</span> : hasTravelers ? chooseTravelersLabel : addTravelerLabel}</Button> : <span className="day-traveler-count" aria-label={dayTravelerCount} title={dayTravelerCount}><Users size={15} aria-hidden="true" />{dayTravelers.length}</span>}
-                <TravelerAvatarStack travelers={dayTravelers} />
+                {canEdit ? <Button variant="ghost" className="day-attendance-button" type="button" onClick={(event) => openAttendance(selectedDay, event.currentTarget)}>
+                  <Users aria-hidden="true" />
+                  <span>{dayTravelers.length ? dayTravelerCount : hasTravelers ? chooseTravelersLabel : addTravelerLabel}</span>
+                  {dayTravelers.length > 0 && <ChevronDown aria-hidden="true" />}
+                </Button> : <ParticipantCount label={dayTravelerCount} heading={travelersHeading} people={dayTravelers} />}
               </div>}
               {canEdit && <div className="day-heading-actions">
                 {selectedDayEntries.length > 0 && addStop}
@@ -775,6 +952,13 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               </div>}
             </div>
           </div>
+          {filterId === "all" && hasDriveSummary && <div className="drive-day-summary" role="note" aria-label={translate(thai, "plannerClient", "drivingForTheDay")}>
+            <CarFront aria-hidden="true" />
+            <strong>{translate(thai, "plannerClient", "drivingForTheDay")}</strong>
+            {driveTotalMinutes > 0 && <span>{formatDriveDuration(driveTotalMinutes, locale)}</span>}
+            {driveTotalDistance > 0 && <span>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(driveTotalDistance)} km</span>}
+            {driveTotalBuffer > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(driveTotalBuffer, locale) })}</small>}
+          </div>}
           {trip.moneyEntries.some((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId) && (
             <div className="day-costs">{renderTimelineCosts(trip.moneyEntries.filter((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId))}</div>
           )}
@@ -825,9 +1009,16 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               const documents = item?.attachments ?? (showsBookingDetails ? booking?.attachments : undefined) ?? [];
               const links = item?.links ?? booking?.links ?? [];
               const categoryLabel = categoryName(category, locale);
-              const showPeople = booking || item?.attendanceMode === "SELECTED";
+              const isStay = booking?.kind === "STAY";
+              const matchesDayGroup = people.length === dayTravelers.length && people.every(({ id }) => dayRoster.has(id));
+              const participantSummary = !matchesDayGroup && (item?.attendanceMode === "SELECTED" || people.length > 0)
+                ? item && people.length < dayTravelers.length && outside.length === 0
+                  ? translate(locale, "plannerClient", "stopAttendingCount", { count: people.length, total: dayTravelers.length })
+                  : participantLabel(people.length, isStay)
+                : null;
               const editorItems = item ? [
-                { label: translate(thai, "plannerClient", "editStop"), icon: Pencil, action: () => setEditor({ kind: "item", dayId: item.dayId, item }) },
+                { label: translate(thai, "plannerEditor", item.category === "TRANSPORT" && item.transportMode === "CAR" ? "editDrive" : "editStop"), icon: Pencil, action: () => editItemAtEntry(item, entryIndex, selectedDay) },
+                { label: translate(thai, "plannerClient", "addDriveAfter"), icon: CarFront, action: () => addDriveAfter(entry, entryIndex) },
                 { label: translate(thai, "plannerClient", "addCost"), icon: Plus, action: () => setEditor({ kind: "money", itemId: item.id }) },
                 ...(trip.days.length > 1 ? [{
                   label: translate(thai, "plannerClient", "moveToDay"), icon: CalendarDays,
@@ -841,6 +1032,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 }) },
               ] : booking ? [
                 { label: translate(thai, "plannerClient", "editBooking"), icon: Pencil, action: () => setEditor({ kind: "booking", booking }) },
+                { label: translate(thai, "plannerClient", "addDriveAfter"), icon: CarFront, action: () => addDriveAfter(entry, entryIndex) },
                 { label: translate(thai, "plannerClient", "addCost"), icon: Plus, action: () => setEditor({ kind: "money", bookingId: booking.id }) },
                 { label: translate(thai, "plannerClient", "moveBookingDates"), icon: CalendarDays, action: () => openMoveDialog(booking) },
               ] : [];
@@ -863,6 +1055,10 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
               const location = rentalPlaces ? rentalDayPlace?.location : item?.location ?? booking?.location;
               const googleMapsUrl = rentalPlaces ? rentalDayPlace?.googleMapsUrl : item?.googleMapsUrl ?? booking?.googleMapsUrl;
               const sameDayReturn = isBookingStart && isRentalReturn && !sharedRentalPlace;
+              const isDrive = item?.category === "TRANSPORT" && item.transportMode === "CAR";
+              const driveDirectionsUrl = isDrive ? googleMapsDrivingDirectionsUrl(item.origin ?? "", item.destination ?? "") : null;
+              const connectionWarning = isDrive && item ? driveConnectionWarning(item, entryIndex, selectedDay) : null;
+              const driveRouteMismatch = isDrive && item ? driveRouteNeedsReview(item, entryIndex) : false;
               return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-has-time={time !== null} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
                 {time && <div className="timeline-time">{time}</div>}
                 <span className="timeline-marker" data-category={category} aria-hidden="true">
@@ -893,9 +1089,22 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                     {bookingEnd && booking && <span className="booking-continuation-note"><CalendarDays size={14} aria-hidden="true" />{bookingEndLabel(booking.kind, thai)} <time dateTime={booking.endDate}>{bookingEnd}</time></span>}
                     {(location || googleMapsUrl) && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{sameDayReturn && translate(thai, "plannerClient", "pickup")}<MapLink location={location ?? ""} googleMapsUrl={googleMapsUrl} locale={locale} /></p>}
                     {sameDayReturn && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{translate(thai, "plannerClient", "return")} <MapLink location={rentalPlaces.dropoff.location ?? ""} googleMapsUrl={rentalPlaces.dropoff.googleMapsUrl} locale={locale} /></p>}
-                    {showPeople && people.length > 0 && <div className="timeline-people"><TravelerAvatarStack travelers={people} size="small" /></div>}
+                    {participantSummary && <ParticipantCount label={participantSummary} heading={isStay ? guestsHeading : travelersHeading} people={people} />}
                   </div>
                   {item?.category === "TRANSPORT" && (item.origin || item.destination) ? <p className="timeline-location"><Route size={14} />{item.origin && <MapLink location={item.origin} locale={locale} />}{item.origin && item.destination && <ArrowRight size={13} aria-hidden="true" />}{item.destination && <MapLink location={item.destination} locale={locale} />}</p> : null}
+                  {isDrive && item && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null || item.driveBufferMinutes !== null) && <div className="timeline-drive-details">
+                    {item.driveDurationMinutes !== null && <span><Clock3 aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
+                    {item.driveDistanceKm !== null && <span><Route aria-hidden="true" />{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.driveDistanceKm)} km</span>}
+                    {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</small>}
+                    {driveDirectionsUrl && <a href={driveDirectionsUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{translate(locale, "plannerClient", "openDrivingDirections")}</a>}
+                  </div>}
+                  {driveRouteMismatch && item && <p className="drive-connection-warning drive-route-review" role="status"><Route aria-hidden="true" />
+                    <span>{translate(locale, "plannerClient", "driveRouteChangedReview")}</span>
+                    {canEdit && <Button type="button" variant="ghost" size="sm" onClick={() => editItemAtEntry(item, entryIndex, selectedDay)}>{translate(locale, "plannerClient", "reviewDrive")}</Button>}
+                  </p>}
+                  {connectionWarning && <p className="drive-connection-warning" role="status"><Clock3 aria-hidden="true" />{connectionWarning.type === "late"
+                    ? translate(locale, "plannerClient", "driveEstimateAfterNextStop", { minutes: connectionWarning.minutes, title: connectionWarning.title })
+                    : translate(locale, "plannerClient", "driveTightConnection", { minutes: connectionWarning.minutes, title: connectionWarning.title })}</p>}
                   {item && usesDetailedTiming(item) && <StopTimingDetails item={item} date={selectedDay.date} locale={locale} />}
                   {transport && <p className="timeline-location">
                     {transport.kind === "PASS" ? <Ticket size={14} /> : <CarFront size={14} />}
@@ -1006,6 +1215,7 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                 const savedCosts = trip.moneyEntries.filter((entry) => entry.bookingId === booking.id && !roomCostIds.has(entry.id));
                 const costs = kind === "STAY" ? savedCosts.filter(({ category }) => category !== "LODGING") : savedCosts;
                 const rentalPlaces = kind === "RENTAL" ? rentalEndpoints(booking) : null;
+                const hasBookingLocation = !rentalPlaces && Boolean(booking.location || booking.googleMapsUrl);
                 const rentalStops = rentalPlaces ? [rentalPlaces.pickup, rentalPlaces.dropoff] : [];
                 const rentalDays = rentalPlaces ? booking.billableDays ?? estimatedRentalDays(booking.startDate, booking.endDate, booking.startTime, booking.endTime) : null;
                 const extraDetails = Boolean(booking.links.length || booking.attachments.length || booking.notes || booking.imageUrl);
@@ -1034,12 +1244,11 @@ export function PlannerClient({ trip, canEdit, locale }: Props) {
                         <div className="booking-row-meta">
                           <span className="booking-row-status">{translate(thai, "plannerClient", "booked")}</span>
                           {booking.vendor && <span className="booking-row-vendor">{booking.vendor}</span>}
-                          {names.length > 0 && <span className="booking-row-people">
-                            <span className="sr-only">{translate(thai, "plannerClient", "travelers")}: </span>
-                            <TravelerAvatarStack travelers={names} size="small" />
-                          </span>}
                         </div>
-                        {!rentalPlaces && (booking.location || booking.googleMapsUrl) && <span className="booking-row-location"><MapPin size={13} aria-hidden="true" /><MapLink location={booking.location ?? ""} googleMapsUrl={booking.googleMapsUrl} locale={locale} /></span>}
+                        {(hasBookingLocation || names.length > 0) && <div className="booking-row-context">
+                          {hasBookingLocation && <span className="booking-row-location"><MapPin size={13} aria-hidden="true" /><MapLink location={booking.location ?? ""} googleMapsUrl={booking.googleMapsUrl} locale={locale} /></span>}
+                          {names.length > 0 && <ParticipantCount label={participantLabel(names.length, kind === "STAY")} heading={kind === "STAY" ? guestsHeading : travelersHeading} people={names} />}
+                        </div>}
                       </div>
                     </div>
                     {canEdit && <div className="booking-row-actions">

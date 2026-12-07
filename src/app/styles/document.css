@@ -187,6 +187,9 @@
   line-height: 1.5;
 }
 .document-section-heading p, .document-route { margin-top: var(--space-1); }
+.document-drive-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.document-drive-summary > span { display: inline-flex; align-items: center; gap: 5px; }
+.document-drive-summary svg { flex: none; color: var(--tone-river); }
 .document-attendance { display: flex; align-items: baseline; gap: var(--space-2); }
 .document-attendance svg { flex: none; align-self: center; }
 .document-stops { margin: 0; padding: 0; list-style: none; }
@@ -409,3 +412,235 @@
 }
 
 .document-rooms li > span { color: var(--muted-foreground); font-size: var(--type-meta); }
+
+/* Give the trip document its own travel-first hierarchy while keeping the
+   planner's palette, type and spacing consistent with the rest of Charntrip. */
+.trip-document {
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.document-cover h1 { max-width: 24ch; }
+.document-meta { gap: 8px 10px; }
+.document-meta > span {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  line-height: 1.35;
+}
+.document-meta svg { color: var(--muted-foreground); }
+.document-cover-photo {
+  display: block;
+  height: clamp(180px, 28vw, 300px);
+  max-height: none;
+  object-position: center 52%;
+}
+.document-index {
+  align-items: stretch;
+  padding-block: 8px;
+}
+.document-index-day { border-radius: 12px; }
+.document-index-day:hover { background: var(--secondary); }
+.document-index-section { border: 1px solid var(--border); background: var(--card); }
+.document-index-section:hover { border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
+.document-day { margin-top: 44px; }
+.document-section-heading {
+  padding-block-end: 14px;
+  padding-inline-start: 16px;
+  border-bottom: 0;
+  border-inline-start: 3px solid var(--primary);
+}
+.document-section-title { align-items: center; gap: 4px 14px; }
+.document-section-title time {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.document-section-heading > p { margin-top: 7px; }
+.document-section-heading .document-attendance { color: var(--muted-foreground); }
+.document-stop-content { padding-inline-start: 18px; }
+.document-stop-content::after { width: 9px; height: 9px; inset-inline-start: -4px; }
+.document-stop h3 { letter-spacing: -.012em; }
+.document-time { font-size: 13px; }
+.document-time--booking-label { white-space: normal; }
+.document-drive-summary { gap: 5px 14px; }
+.document-drive-summary > span { color: var(--foreground); }
+.document-drive-summary svg { color: var(--tone-river); }
+.document-action { overflow-wrap: anywhere; }
+.document-resources { align-items: flex-start; gap: 6px; }
+.document-resources .document-action {
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  line-height: 1.4;
+}
+.document-resources .document-action:hover { background: var(--secondary); text-decoration: none; }
+.document-inline-cost {
+  align-items: baseline;
+  justify-content: space-between;
+  max-width: 500px;
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--secondary);
+}
+.document-inline-cost strong { white-space: nowrap; }
+.document-appendix { margin-top: 48px; }
+.document-appendix > .document-section-heading { margin-bottom: 8px; }
+.document-booking { padding-block: 18px; }
+.document-booking + .document-booking { border-color: var(--border); }
+.document-booking-heading { align-items: start; }
+.document-booking-meta { font-variant-numeric: tabular-nums; }
+.document-booking .document-map { min-height: 34px; }
+.document-rooms { padding: 12px 14px; border-radius: 12px; background: var(--surface-subtle); }
+.document-rooms h4 { margin: 0; color: var(--muted-foreground); }
+.document-rooms li { padding-block: 9px; border-color: var(--border); }
+.document-cost {
+  align-items: baseline;
+  padding-block: 14px;
+}
+.document-cost h3 { font-size: 15px; }
+.document-cost small { display: block; margin-top: 3px; }
+.document-cost > strong {
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--secondary);
+  white-space: nowrap;
+}
+.document-cost .document-resources { grid-column: 1 / -1; }
+
+@media screen and (max-width: 600px) {
+  .document-cover-photo { height: 210px; }
+  .document-day { margin-top: 36px; }
+  .document-section-heading { padding-inline-start: 12px; }
+  .document-stop-content { padding-inline-start: 13px; }
+  .document-cost > strong { justify-self: start; }
+}
+
+@media print {
+  .trip-document { box-shadow: none; }
+  .document-cover { padding-bottom: 7mm; }
+  .document-meta { gap: 2mm; }
+  .document-meta > span {
+    min-height: 0;
+    padding: 1mm 2.5mm;
+    border: .25pt solid #e7e2da;
+    background: #f6f3ee !important;
+  }
+  .document-cover-photo {
+    height: 46mm;
+    max-height: 46mm;
+    margin-top: 6mm;
+    border-radius: 3mm;
+  }
+  .document-day { margin-top: 8mm; }
+  .document-section-heading { padding-block-end: 3mm; padding-inline-start: 4mm; border-inline-start-width: 1mm; }
+  .document-section-title time { background: #f6f3ee !important; }
+  .document-stop-content { padding-inline-start: 4mm; }
+  .document-stop-content::after { width: 2mm; height: 2mm; inset-inline-start: -.9mm; }
+  .document-resources { gap: 1.5mm; }
+  .document-action { min-height: 0; padding: 0; }
+  .document-resources .document-action {
+    min-height: 0;
+    padding: 1mm 2mm;
+    border-color: #e7e2da;
+    background: #f6f3ee !important;
+    font-size: 8.5pt;
+  }
+  .document-inline-cost { padding: 2mm 3mm; background: #f8e9df !important; }
+  .document-appendix { margin-top: 10mm; }
+  .document-booking { padding-block: 4mm; }
+  .document-rooms { padding: 2.5mm 3mm; background: #f6f3ee !important; }
+  .document-cost { padding-block: 3mm; }
+  .document-cost > strong { padding: 1.5mm 2mm; background: #f8e9df !important; }
+  .document-stop, .document-booking, .document-cost, .document-rooms li { break-inside: avoid; }
+}
+
+/* Shared live itinerary and print document refinements. */
+.trip-document-page { --document-width: 1040px; }
+.document-toolbar {
+  padding-block: 14px 18px;
+  border-block-end: 1px solid var(--border);
+}
+.trip-document {
+  padding: clamp(28px, 5vw, 64px);
+}
+.document-cover--photo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, .92fr);
+  align-items: center;
+  column-gap: clamp(28px, 5vw, 56px);
+}
+.document-cover--photo h1,
+.document-cover--photo .document-meta,
+.document-cover--photo > .document-resources { grid-column: 1; }
+.document-cover--photo h1 { grid-row: 1; }
+.document-cover--photo .document-meta { grid-row: 2; }
+.document-cover--photo > .document-resources { grid-row: 3; }
+.document-cover--photo .document-cover-photo {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  height: 260px;
+  margin: 0;
+  border-radius: 22px;
+}
+.document-cover--photo > .document-resources:not(:empty) { margin-top: 14px; }
+.document-index { margin-top: 32px; }
+.document-index-days { flex: 1 1 auto; }
+.document-index-day { min-width: 82px; }
+.document-index-sections { margin-inline-start: auto; }
+.document-day { margin-top: 52px; }
+.document-section-title h2 { font-size: clamp(21px, 2.3vw, 26px); }
+.document-section-heading { padding-inline-start: 18px; }
+.document-stop { grid-template-columns: 76px minmax(0, 1fr); column-gap: 18px; }
+.document-stop-content { padding-inline-start: 20px; }
+.document-stop-content::before { background: color-mix(in srgb, var(--tone-sage) 70%, var(--border)); }
+.document-stop-content::after { width: 9px; height: 9px; inset-inline-start: -4px; }
+.document-notes { max-width: 72ch; }
+.document-resources .document-resource-photo { flex: 0 1 230px; }
+.document-resources .document-resource-photo .document-stop-photo { width: 100%; height: 150px; max-width: 100%; object-fit: cover; }
+.document-appendix { margin-top: 56px; }
+.document-booking { padding-block: 20px; }
+.document-rooms { max-width: 680px; }
+.document-cost { padding-block: 16px; }
+
+@media screen and (max-width: 720px) {
+  .trip-document-page { --document-width: 100%; }
+  .trip-document { padding: 28px clamp(16px, 5vw, 28px) 36px; }
+  .document-cover--photo { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .document-cover--photo .document-cover-photo { order: 3; width: 100%; height: clamp(190px, 58vw, 280px); margin-top: 22px; }
+  .document-cover--photo > .document-resources { order: 4; }
+  .document-cover--photo .document-meta { order: 2; }
+  .document-cover--photo h1 { order: 1; }
+  .document-index { margin-top: 24px; }
+  .document-index-sections { margin-inline-start: 0; }
+  .document-day { margin-top: 40px; }
+  .document-stop { grid-template-columns: 60px minmax(0, 1fr); column-gap: 10px; }
+  .document-stop-content { padding-inline-start: 14px; }
+  .document-resources .document-resource-photo { flex-basis: min(46%, 230px); }
+}
+
+@media print {
+  .trip-document-page { --document-width: none; }
+  .document-toolbar { display: none !important; }
+  .trip-document { padding: 0; }
+  .document-cover--photo { display: block; }
+  .document-cover--photo .document-cover-photo {
+    width: 100%;
+    height: 46mm;
+    max-height: 46mm;
+    margin-top: 6mm;
+    border-radius: 3mm;
+  }
+  .document-index { display: none !important; }
+  .document-day { margin-top: 8mm; }
+  .document-stop { grid-template-columns: 17mm minmax(0, 1fr); column-gap: 3mm; }
+  .document-stop-content { padding-inline-start: 4mm; }
+  .document-resources .document-resource-photo { flex-basis: 38mm; }
+  .document-resources .document-resource-photo .document-stop-photo { height: 25mm; }
+  .document-appendix { margin-top: 10mm; }
+}

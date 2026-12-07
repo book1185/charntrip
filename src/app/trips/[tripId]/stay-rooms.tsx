@@ -4,7 +4,6 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BedDouble, CalendarDays, Plus, Trash2 } from "lucide-react";
 import { CurrencyPicker } from "@/components/currency-picker";
-import { TravelerAvatarStack } from "@/components/traveler-avatar-stack";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -145,7 +144,7 @@ export function StayRooms({ booking, trip, availableCosts, canEdit, locale, onEd
               : <strong className="stay-room-name">{name}</strong>}
             {entry && <span>{date(start)} – {date(end)} · {thai ? `${nights} คืน` : `${nights} ${nights === 1 ? "night" : "nights"}`}</span>}
             {guests.length > 0 || !canEdit ? (
-              <div className="stay-room-guests"><TravelerAvatarStack travelers={guests} size="small" /><span>{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span></div>
+              <span className="stay-room-guests">{guests.map(({ name }) => name).join(", ") || copy("No guests assigned", "ยังไม่ได้เลือกผู้เข้าพัก")}</span>
             ) : (
               <Button type="button" variant="ghost" className="stay-room-assign" onClick={(event) => {
                 event.currentTarget.focus({ preventScroll: true });

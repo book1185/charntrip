@@ -20,7 +20,7 @@ export default async function PlannerLayout({ children }: { children: ReactNode 
     trips,
     currentId: "",
     locale,
-    canCreate: account.role !== "VIEWER",
+    canCreate: true,
     labels,
   };
 

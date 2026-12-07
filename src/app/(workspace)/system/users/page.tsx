@@ -7,12 +7,12 @@ import { WorkspaceList } from "@/components/workspace-list";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getLocale } from "@/lib/locale";
-import { ChevronDown, Eye, Map, ShieldCheck, UsersRound } from "lucide-react";
+import { ChevronDown, Map, ShieldCheck, UsersRound } from "lucide-react";
 import { ToastOnMount } from "@/components/ui/toast";
 
 export const instant = false;
 
-const roleIds = ["SUPERADMIN", "ADMIN", "USER", "VIEWER"] as const;
+const roleIds = ["SUPERADMIN", "ADMIN", "USER"] as const;
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   const account = await getCurrentAccount();
@@ -29,7 +29,6 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const error = params.error === "last" ? (translate(thai, "workspaceUsers", "keepAtLeastOneSuperadmin")) : params.error ? (translate(thai, "workspaceUsers", "theRoleCouldNotBeChanged")) : null;
   const roleGuide = [
     { key: "USER", detail: translate(thai, "workspaceUsers", "planTrips"), icon: Map },
-    { key: "VIEWER", detail: translate(thai, "workspaceUsers", "openTripsSharedWithThem"), icon: Eye },
     { key: "ADMIN", detail: translate(thai, "workspaceUsers", "viewPeople"), icon: UsersRound },
     { key: "SUPERADMIN", detail: translate(thai, "workspaceUsers", "manageRoles"), icon: ShieldCheck },
   ];

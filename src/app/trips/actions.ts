@@ -10,7 +10,6 @@ import { dateRangeKeys, parseDateKey } from "@/lib/trip-dates";
 export async function createTrip(formData: FormData) {
   const user = await getCurrentAccount();
   if (!user) redirect("/login");
-  if (user.role === "VIEWER") redirect("/trips?error=read_only");
   const title = String(formData.get("title") ?? "").trim();
   const location = String(formData.get("location") ?? "").trim();
   const currency = parseCurrency(formData.get("currency") ?? DEFAULT_TRIP_CURRENCY);
@@ -48,21 +47,91 @@ export async function createTrip(formData: FormData) {
   redirect(`/trips/${trip.id}?created=1`);
 }
 
-export async function shareTrip(formData: FormData) {
-  const user = await getCurrentAccount();
-  if (!user) redirect("/login");
-  if (user.role === "VIEWER") redirect("/trips?error=read_only");
-  const tripId = String(formData.get("tripId") ?? "");
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!tripId || !email || email.length > 254) redirect("/trips?error=share_invalid");
-  const db = getPrismaClient();
-  const trip = await db.trip.findFirst({ where: { id: tripId, ownerId: user.id }, select: { id: true } })
-    .catch(() => redirect("/trips?error=share_failed"));
-  if (!trip) redirect("/trips?error=forbidden");
-  const target = await db.user.findUnique({ where: { email }, select: { id: true, role: true } })
-    .catch(() => redirect("/trips?error=share_failed"));
-  if (!target || target.role !== "VIEWER" || target.id === user.id) redirect("/trips?error=share_target");
-  await db.tripShare.upsert({ where: { tripId_userId: { tripId, userId: target.id } }, create: { tripId, userId: target.id }, update: {} })
-    .catch(() => redirect("/trips?error=share_failed"));
+type TripShareRole = "COLLABORATOR" | "VIEW_ONLY";
+type TripShareResult = { ok: true } | { ok: false; error: "sign_in" | "forbidden" | "invalid" | "account_not_found" | "share_not_found" | "failed" };
+
+function validTripShareRole(role: unknown): role is TripShareRole {
+  return role === "COLLABORATOR" || role === "VIEW_ONLY";
+}
+
+async function canManageTripShares(tripId: string, userId: string) {
+  return Boolean(await getPrismaClient().trip.findFirst({ where: { id: tripId, ownerId: userId }, select: { id: true } }));
+}
+
+function refreshTripShares(tripId: string) {
   revalidatePath("/trips");
+  revalidatePath(`/trips/${tripId}`);
+}
+
+function actionInput(input: unknown) {
+  return input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {};
+}
+
+export async function shareTrip(rawInput: unknown): Promise<TripShareResult> {
+  const user = await getCurrentAccount();
+  if (!user) return { ok: false, error: "sign_in" };
+  const input = actionInput(rawInput);
+  const tripId = typeof input.tripId === "string" ? input.tripId : "";
+  const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+  if (!tripId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !validTripShareRole(input.role)) return { ok: false, error: "invalid" };
+  if (!await canManageTripShares(tripId, user.id)) return { ok: false, error: "forbidden" };
+
+  const db = getPrismaClient();
+  let target: { id: string } | null;
+  try {
+    target = await db.user.findUnique({ where: { email }, select: { id: true } });
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+  if (!target || target.id === user.id) return { ok: false, error: "account_not_found" };
+  try {
+    await db.tripShare.upsert({
+      where: { tripId_userId: { tripId, userId: target.id } },
+      create: { tripId, userId: target.id, role: input.role },
+      update: { role: input.role },
+    });
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+  refreshTripShares(tripId);
+  return { ok: true };
+}
+
+export async function updateTripShare(rawInput: unknown): Promise<TripShareResult> {
+  const user = await getCurrentAccount();
+  if (!user) return { ok: false, error: "sign_in" };
+  const input = actionInput(rawInput);
+  const tripId = typeof input.tripId === "string" ? input.tripId : "";
+  const userId = typeof input.userId === "string" ? input.userId : "";
+  if (!tripId || !userId || !validTripShareRole(input.role)) return { ok: false, error: "invalid" };
+  if (!await canManageTripShares(tripId, user.id)) return { ok: false, error: "forbidden" };
+  try {
+    const updated = await getPrismaClient().tripShare.updateMany({
+      where: { tripId, userId },
+      data: { role: input.role },
+    });
+    if (!updated.count) return { ok: false, error: "share_not_found" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+  refreshTripShares(tripId);
+  return { ok: true };
+}
+
+export async function removeTripShare(rawInput: unknown): Promise<TripShareResult> {
+  const user = await getCurrentAccount();
+  if (!user) return { ok: false, error: "sign_in" };
+  const input = actionInput(rawInput);
+  const tripId = typeof input.tripId === "string" ? input.tripId : "";
+  const userId = typeof input.userId === "string" ? input.userId : "";
+  if (!tripId || !userId) return { ok: false, error: "invalid" };
+  if (!await canManageTripShares(tripId, user.id)) return { ok: false, error: "forbidden" };
+  try {
+    const removed = await getPrismaClient().tripShare.deleteMany({ where: { tripId, userId } });
+    if (!removed.count) return { ok: false, error: "share_not_found" };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+  refreshTripShares(tripId);
+  return { ok: true };
 }

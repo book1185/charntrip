@@ -7,6 +7,10 @@
 .trip-list { overflow: hidden; border-radius: var(--radius-panel); background: var(--card); }
 .trip-row { transition: background-color var(--charntrip-motion-control) var(--charntrip-motion-ease); }
 .trip-row:focus-within { background: var(--secondary); }
+.trip-list[data-input-modality="pointer"] .trip-row:focus-within { background: transparent; }
+.trips-library .trip-list[data-input-modality="pointer"] .trip-row:focus-within { background: var(--card); }
+.trip-list[data-input-modality="pointer"] :where(.trip-row-link, .trip-share-trigger):focus-visible { outline: none; box-shadow: none; }
+.trip-list[data-input-modality="pointer"] .trip-share-trigger:focus-visible { border-color: var(--border); }
 .trip-row-link { padding-block: 20px; }
 .trip-row-heading > strong { font-weight: 620; letter-spacing: -.025em; }
 .trip-row-arrow { color: var(--primary); }

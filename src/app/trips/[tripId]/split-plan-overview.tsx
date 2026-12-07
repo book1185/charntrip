@@ -1,5 +1,4 @@
 import { GitBranch, MapPin } from "lucide-react";
-import { TravelerAvatarStack } from "@/components/traveler-avatar-stack";
 import type { DayRecord, ItemRecord, TravelerRecord } from "./types";
 
 export function SplitPlanOverview({ day, items, travelers, locale }: {
@@ -45,7 +44,7 @@ export function SplitPlanOverview({ day, items, travelers, locale }: {
         {[...groups.values()].map((route) => {
           const group = travelers.filter(({ id }) => route[0].travelerIds.includes(id));
           return <div className="split-plan-route" key={route[0].id}>
-            <div className="split-plan-people"><TravelerAvatarStack travelers={group} size="small" /><strong>{group.map(({ name }) => name).join(", ")}</strong></div>
+            <strong className="split-plan-people">{group.map(({ name }) => name).join(", ")}</strong>
             <ol>{route.map((stop) => <li key={stop.id}>{stop.startTime && <time>{stop.startTime}</time>}<span>{stop.title}</span></li>)}</ol>
           </div>;
         })}

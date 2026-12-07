@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrismaClient } from "@/lib/prisma";
 
-const roles = ["SUPERADMIN", "ADMIN", "USER", "VIEWER"] as const;
+const roles = ["SUPERADMIN", "ADMIN", "USER"] as const;
 
 export async function changeRole(formData: FormData) {
   const session = await getCurrentUser();

@@ -20,6 +20,7 @@ import { bookingIconGroups, defaultBookingIcon, type BookingIcon, type BookingKi
 import { addCalendarDays, dayOffset, parseDateKey } from "@/lib/trip-dates";
 import { estimatedRentalDays } from "@/lib/rental-booking";
 import { googleMapsSearchUrl, normalizeGoogleMapsUrl } from "@/lib/google-maps";
+import { estimateDriveArrival, estimateDriveDeparture, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
 import { cn } from "@/lib/utils";
 import { localizeUserMessage } from "@/lib/localize-message";
 import { isPrivateTripImageUrl } from "@/lib/resource-urls";
@@ -210,27 +211,22 @@ function RentalPlaceField({ name, label, value, onChange, places, locale, disabl
   disabled: boolean;
   error?: string;
 }) {
-  const [custom, setCustom] = useState(Boolean(value && !places.includes(value)));
-  const customOption = "custom";
   const selectedIndex = places.indexOf(value);
+  const tripPlaceLabel = translate(locale, "plannerEditor", "chooseRentalPlace");
   return <>
-    {places.length > 0 && <Field label={label} error={!custom ? error : undefined}>
-      <FieldSelect locale={locale} value={custom ? customOption : selectedIndex < 0 ? "" : String(selectedIndex)} disabled={disabled}
-        placeholder={translate(locale, "plannerEditor", "chooseRentalPlace")}
+    <Field label={label} error={error}>
+      <FieldInput name={name} maxLength={160} value={value} onChange={(event) => onChange(event.target.value)}
+        placeholder={translate(locale, "plannerEditor", "placeNameOrAddress")} disabled={disabled} />
+    </Field>
+    {places.length > 0 && !disabled && <Field label={tripPlaceLabel}>
+      <FieldSelect locale={locale} value={selectedIndex < 0 ? "" : String(selectedIndex)}
         onValueChange={(choice) => {
-          setCustom(choice === customOption);
-          onChange(choice === customOption ? "" : places[Number(choice)] ?? "");
+          const place = places[Number.parseInt(choice, 10)];
+          if (place !== undefined) onChange(place);
         }}>
         {places.map((place, index) => <SelectItem value={String(index)} key={place}>{place}</SelectItem>)}
-        <SelectItem value={customOption}>{translate(locale, "plannerEditor", "customRentalPlace")}</SelectItem>
       </FieldSelect>
     </Field>}
-    {custom || !places.length
-      ? <Field label={places.length ? translate(locale, "plannerEditor", "placeNameOrAddress") : label} error={error}>
-        <FieldInput name={name} maxLength={160} value={value} onChange={(event) => onChange(event.target.value)}
-          placeholder={translate(locale, "plannerEditor", "placeNameOrAddress")} disabled={disabled} />
-      </Field>
-      : <input type="hidden" name={name} value={value} disabled={disabled} />}
   </>;
 }
 
@@ -309,6 +305,13 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const [stopTravelerIds, setStopTravelerIds] = useState<string[]>([]);
   const [transportMode, setTransportMode] = useState("");
   const [transportModeOther, setTransportModeOther] = useState("");
+  const [driveDurationMinutes, setDriveDurationMinutes] = useState("");
+  const [driveDistanceKm, setDriveDistanceKm] = useState("");
+  const [driveBufferMinutes, setDriveBufferMinutes] = useState("");
+  const [stopOrigin, setStopOrigin] = useState("");
+  const [stopDestination, setStopDestination] = useState("");
+  const [stopStartTime, setStopStartTime] = useState("");
+  const [stopEndTime, setStopEndTime] = useState("");
   const [splitMode, setSplitMode] = useState("EQUAL");
   const [personalTravelerId, setPersonalTravelerId] = useState("");
   const [bookingKind, setBookingKind] = useState("STAY");
@@ -339,15 +342,23 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
     setExtendDates(null);
     setPendingBooking(null);
     if (editor?.kind === "item") {
-      setStopCategory(editor.item?.category ?? "ACTIVITY");
+      const initialStop = editor.item ?? editor.draft;
+      setStopCategory(initialStop?.category ?? "ACTIVITY");
       setStopIcon(editor.item?.icon ?? "DEFAULT");
       const startDay = trip.days.find(({ id }) => id === (editor.item?.dayId ?? editor.dayId));
       setStopDayId(startDay?.id ?? editor.dayId);
       setStopEndDate(startDay && editor.item?.endDayOffset ? addCalendarDays(startDay.date, editor.item.endDayOffset) : "");
       setStopAttendanceMode(editor.item?.attendanceMode ?? "FOLLOW_DAY");
       setStopTravelerIds(editor.item?.travelerIds ?? []);
-      setTransportMode(editor.item?.transportMode ?? "");
-      setTransportModeOther(editor.item?.transportModeOther ?? "");
+      setTransportMode(initialStop?.transportMode ?? "");
+      setTransportModeOther(initialStop?.transportModeOther ?? "");
+      setDriveDurationMinutes(initialStop?.driveDurationMinutes?.toString() ?? "");
+      setDriveDistanceKm(initialStop?.driveDistanceKm?.toString() ?? "");
+      setDriveBufferMinutes(initialStop?.driveBufferMinutes?.toString() ?? "");
+      setStopOrigin(initialStop?.origin ?? "");
+      setStopDestination(initialStop?.destination ?? "");
+      setStopStartTime(initialStop?.startTime ?? "");
+      setStopEndTime(initialStop?.endTime ?? "");
     }
     if (editor?.kind === "money") {
       const entry: MoneyEntryRecord | undefined = editor.entry;
@@ -420,10 +431,11 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
 
   const rental = editor?.kind === "booking" && bookingKind === "RENTAL";
   const isDay = editor?.kind === "day";
+  const isDrivingStop = editor?.kind === "item" && stopCategory === "TRANSPORT" && transportMode === "CAR";
   const title = editor?.kind === "trip" ? translate(locale, "plannerEditor", "tripDetails")
       : isDay ? translate(locale, "plannerEditor", "editDay")
       : editor?.kind === "traveler" ? (editor.traveler ? translate(locale, "plannerEditor", "editTraveler") : translate(locale, "plannerEditor", "addTraveler"))
-        : editor?.kind === "item" ? (editor.copy ? translate(locale, "plannerEditor", "copyStop") : editor.item ? translate(locale, "plannerEditor", "editStop") : translate(locale, "plannerEditor", "addAStop"))
+        : editor?.kind === "item" ? (editor.copy ? translate(locale, "plannerEditor", "copyStop") : editor.item ? translate(locale, "plannerEditor", isDrivingStop ? "editDrive" : "editStop") : editor.draft?.transportMode === "CAR" ? translate(locale, "plannerClient", "addDrive") : translate(locale, "plannerEditor", "addAStop"))
           : editor?.kind === "booking" ? translate(locale, "plannerEditor", rental ? editor.booking ? "editRental" : "addRental" : editor.booking ? "editBooking" : "addBooking")
             : editor?.kind === "money" ? (editor.entry ? translate(locale, "plannerEditor", "editCost") : translate(locale, "plannerEditor", "addCost")) : translate(locale, "plannerEditor", "edit");
 
@@ -520,6 +532,10 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       destination: String(form.get("destination") ?? ""),
       transportMode,
       transportModeOther,
+      driveDurationMinutes,
+      driveDistanceKm,
+      driveBufferMinutes,
+      insertAfterRef: editor.insertAfterRef,
       notes: String(form.get("notes") ?? ""),
       imageUrl: String(form.get("imageUrl") ?? ""),
       attachments: String(form.get("attachments") ?? "[]"),
@@ -673,16 +689,37 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const active = editor !== null;
   const isTraveler = editor?.kind === "traveler";
   const isStop = editor?.kind === "item";
-  const stop = isStop ? editor.item : undefined;
+  const stop = isStop ? editor.item ?? editor.draft : undefined;
   const showOvernight = Boolean(stop?.endDayOffset || stop?.startTimeZone || stop?.endTimeZone
     || fieldErrors.endDate || fieldErrors.startTimeZone || fieldErrors.endTimeZone);
-  const showStopTime = showOvernight || Boolean(stop?.startTime || stop?.endTime || fieldErrors.startTime || fieldErrors.endTime);
-  const contextDay = isDay ? trip.days.find(({ id }) => id === editor.dayId) : undefined;
-  const rentalPlaces = rental ? [...new Set([
+  const showStopTime = showOvernight || Boolean(stopStartTime || stopEndTime || fieldErrors.startTime || fieldErrors.endTime);
+  const driveDurationValue = driveDurationMinutes ? Number(driveDurationMinutes) : null;
+  const driveBufferValue = driveBufferMinutes ? Number(driveBufferMinutes) : 0;
+  const driveArrivalTarget = editor?.kind === "item" ? editor.driveArrivalTarget : undefined;
+  const drivePlanTargetTime = stopEndTime || driveArrivalTarget?.time || "";
+  const driveBufferIsValid = !driveBufferMinutes || Number.isInteger(driveBufferValue);
+  const suggestedDeparture = isDrivingStop && drivePlanTargetTime && driveDurationValue && Number.isInteger(driveDurationValue) && driveBufferIsValid
+    ? estimateDriveDeparture(drivePlanTargetTime, driveDurationValue, driveBufferValue)
+    : null;
+  const estimatedArrival = isDrivingStop && stopStartTime && driveDurationValue && Number.isInteger(driveDurationValue)
+    ? estimateDriveArrival(stopStartTime, driveDurationValue, Number.isInteger(driveBufferValue) ? driveBufferValue : 0)
+    : null;
+  const arrivalTimeGap = estimatedArrival && driveArrivalTarget && !stopEndTime
+    ? Number(driveArrivalTarget.time.slice(0, 2)) * 60 + Number(driveArrivalTarget.time.slice(3, 5))
+      - estimatedArrival.dayOffset * 1440
+      - Number(estimatedArrival.time.slice(0, 2)) * 60
+      - Number(estimatedArrival.time.slice(3, 5))
+    : null;
+  const drivingDirectionsUrl = isDrivingStop ? googleMapsDrivingDirectionsUrl(stopOrigin, stopDestination) : null;
+  const contextDayId = editor?.kind === "day" ? editor.dayId
+    : editor?.kind === "item" ? (stopDayId || editor.dayId) : undefined;
+  const contextDay = trip.days.find(({ id }) => id === contextDayId);
+  const tripPlaces = [...new Set([
     trip.location,
     ...trip.bookings.filter(({ status }) => status === "ACTIVE").flatMap(({ location, returnLocation }) => [location, returnLocation]),
     ...trip.days.flatMap(({ items }) => items.flatMap(({ location, origin, destination }) => [location, origin, destination])),
-  ].flatMap((place) => place?.trim() && place.trim().length <= 160 ? [place.trim()] : []))] : [];
+  ].flatMap((place) => place?.trim() && place.trim().length <= 160 ? [place.trim()] : []))];
+  const rentalPlaces = rental ? tripPlaces : [];
   const rentalDays = rental ? estimatedRentalDays(bookingDates.start, bookingDates.end, bookingTimes.start, bookingTimes.end) : null;
   const dialogContext = contextDay ? new Date(`${contextDay.date}T00:00:00Z`).toLocaleDateString(locale, {
     weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
@@ -691,10 +728,10 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const editorIcon = editor?.kind === "trip" ? <MapPinned />
     : editor?.kind === "day" ? <CalendarDays />
       : editor?.kind === "traveler" ? <Users />
-        : editor?.kind === "item" ? <MapPin />
+        : editor?.kind === "item" ? (isDrivingStop ? <CarFront /> : <MapPin />)
           : editor?.kind === "booking" ? (bookingKind === "RENTAL" ? <CarFront /> : bookingKind === "PASS" ? <Ticket /> : <BedDouble />)
             : editor?.kind === "money" ? <Wallet /> : null;
-  const saveLabel = editor ? { trip: translate(locale, "plannerEditor", "saveTrip"), day: translate(locale, "plannerEditor", "saveDay"), traveler: editor.kind === "traveler" && editor.traveler ? translate(locale, "plannerEditor", "saveTraveler") : translate(locale, "plannerEditor", "addTraveler"), item: translate(locale, "plannerEditor", "saveStop"), booking: translate(locale, "plannerEditor", "saveBooking"), money: translate(locale, "plannerEditor", "saveCost") }[editor.kind] : translate(locale, "plannerEditor", "save");
+  const saveLabel = editor ? { trip: translate(locale, "plannerEditor", "saveTrip"), day: translate(locale, "plannerEditor", "saveDay"), traveler: editor.kind === "traveler" && editor.traveler ? translate(locale, "plannerEditor", "saveTraveler") : translate(locale, "plannerEditor", "addTraveler"), item: translate(locale, "plannerEditor", isDrivingStop ? "saveDrive" : "saveStop"), booking: translate(locale, "plannerEditor", "saveBooking"), money: translate(locale, "plannerEditor", "saveCost") }[editor.kind] : translate(locale, "plannerEditor", "save");
   return <>
       <Dialog open={active} onOpenChange={(open) => { if (!open && !pending && !uploadingFiles) onClose(); }}>
     <AppDialog title={title} description={dialogContext} icon={editorIcon} placement={isDay || isTraveler || editor?.kind === "money" ? "center" : "editor"}
@@ -756,30 +793,91 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
 
         {editor?.kind === "item" && <form id={formId} className="planner-form" onSubmit={submitItem}>
           {editor.copy && <p className="field-hint">{translate(locale === "th", "plannerEditor", "chooseADayForTheCopyPhotosFilesAndCostsStayWithTheOriginal")}</p>}
-          <Field label={translate(locale, "plannerEditor", "stopTitle")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={editor.item?.title ?? ""} placeholder={translate(locale, "plannerEditor", "fushimiInariShrine")} disabled={!canEdit} /></Field>
-          <div className="form-row">
-            <Field label={translate(locale, "plannerEditor", "category")}><FieldSelect locale={locale} name="category" value={stopCategory} onValueChange={setStopCategory} disabled={!canEdit}>{itemCategoryValues.map((itemValue) => <SelectItem key={itemValue} value={itemValue}>{optionLabels.itemCategories[itemValue]}</SelectItem>)}</FieldSelect></Field>
-            <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureDay") : translate(locale, "plannerEditor", "day")} error={fieldErrors.dayId}><FieldSelect locale={locale} name="dayId" value={stopDayId} onValueChange={changeStopDay} disabled={!canEdit}>{trip.days.map((day) => <SelectItem key={day.id} value={day.id}>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" })}</SelectItem>)}</FieldSelect></Field>
-          </div>
-          {stopCategory === "TRANSPORT" && <>
+          <Field label={translate(locale, "plannerEditor", isDrivingStop ? "driveTitle" : "stopTitle")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={stop?.title ?? ""} placeholder={isDrivingStop ? translate(locale, "plannerClient", "drive") : translate(locale, "plannerEditor", "fushimiInariShrine")} disabled={!canEdit} /></Field>
+          {isDrivingStop && <datalist id={`${formId}-trip-places`}>{tripPlaces.map((place) => <option key={place} value={place} />)}</datalist>}
+          {isDrivingStop ? <EditorSection title={translate(locale, "plannerEditor", "driveOptions")} icon={CarFront}>
+            <div className="form-row">
+              <Field label={translate(locale, "plannerEditor", "category")}><FieldSelect locale={locale} name="category" value={stopCategory} onValueChange={setStopCategory} disabled={!canEdit}>{itemCategoryValues.map((itemValue) => <SelectItem key={itemValue} value={itemValue}>{optionLabels.itemCategories[itemValue]}</SelectItem>)}</FieldSelect></Field>
+              <Field label={translate(locale, "plannerEditor", "departureDay")} error={fieldErrors.dayId}><FieldSelect locale={locale} name="dayId" value={stopDayId} onValueChange={changeStopDay} disabled={!canEdit}>{trip.days.map((day) => <SelectItem key={day.id} value={day.id}>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" })}</SelectItem>)}</FieldSelect></Field>
+            </div>
             <Field label={translate(locale, "plannerEditor", "travelMode")}><FieldSelect locale={locale} name="transportMode" value={transportMode} onValueChange={setTransportMode} emptyLabel={translate(locale, "plannerEditor", "chooseAMode")} disabled={!canEdit}>
               {transportModeGroups.map((group) => <SelectGroup key={group.id}>
                 <SelectLabel>{optionLabels.transportGroups[group.id]}</SelectLabel>
                 {group.options.map((value) => <SelectItem key={value} value={value}>{optionLabels.transportModes[value]}</SelectItem>)}
               </SelectGroup>)}
             </FieldSelect></Field>
+          </EditorSection> : <div className="form-row">
+            <Field label={translate(locale, "plannerEditor", "category")}><FieldSelect locale={locale} name="category" value={stopCategory} onValueChange={setStopCategory} disabled={!canEdit}>{itemCategoryValues.map((itemValue) => <SelectItem key={itemValue} value={itemValue}>{optionLabels.itemCategories[itemValue]}</SelectItem>)}</FieldSelect></Field>
+            <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureDay") : translate(locale, "plannerEditor", "day")} error={fieldErrors.dayId}><FieldSelect locale={locale} name="dayId" value={stopDayId} onValueChange={changeStopDay} disabled={!canEdit}>{trip.days.map((day) => <SelectItem key={day.id} value={day.id}>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, { month: "short", day: "numeric", timeZone: "UTC" })}</SelectItem>)}</FieldSelect></Field>
+          </div>}
+          {stopCategory === "TRANSPORT" && <>
+            {!isDrivingStop && <Field label={translate(locale, "plannerEditor", "travelMode")}><FieldSelect locale={locale} name="transportMode" value={transportMode} onValueChange={setTransportMode} emptyLabel={translate(locale, "plannerEditor", "chooseAMode")} disabled={!canEdit}>
+              {transportModeGroups.map((group) => <SelectGroup key={group.id}>
+                <SelectLabel>{optionLabels.transportGroups[group.id]}</SelectLabel>
+                {group.options.map((value) => <SelectItem key={value} value={value}>{optionLabels.transportModes[value]}</SelectItem>)}
+              </SelectGroup>)}
+            </FieldSelect></Field>}
             {transportMode === "OTHER" && <Field label={translate(locale, "plannerEditor", "nameTheMode")}><FieldInput value={transportModeOther} onChange={(event) => setTransportModeOther(event.target.value)} maxLength={80} placeholder={translate(locale, "plannerEditor", "tukTukRickshawOrAnotherOption")} disabled={!canEdit} /></Field>}
-            <div className="form-row">
-              <Field label={translate(locale, "plannerEditor", "from")}><FieldInput name="origin" maxLength={160} defaultValue={editor.item?.origin ?? ""} placeholder={translate(locale, "plannerEditor", "fushimiInariArea")} disabled={!canEdit} /></Field>
-              <Field label={translate(locale, "plannerEditor", "to")}><FieldInput name="destination" maxLength={160} defaultValue={editor.item?.destination ?? ""} placeholder={translate(locale, "plannerEditor", "kyotoStation")} disabled={!canEdit} /></Field>
+            <div className={`form-row${isDrivingStop ? " drive-route-fields" : ""}`}>
+              <Field label={translate(locale, "plannerEditor", "from")}><FieldInput name="origin" list={isDrivingStop ? `${formId}-trip-places` : undefined} maxLength={160} value={stopOrigin} onChange={(event) => setStopOrigin(event.target.value)} placeholder={translate(locale, "plannerEditor", "fushimiInariArea")} disabled={!canEdit} /></Field>
+              <Field label={translate(locale, "plannerEditor", "to")}><FieldInput name="destination" list={isDrivingStop ? `${formId}-trip-places` : undefined} maxLength={160} value={stopDestination} onChange={(event) => setStopDestination(event.target.value)} placeholder={translate(locale, "plannerEditor", "kyotoStation")} disabled={!canEdit} /></Field>
             </div>
+            {isDrivingStop && <section className="drive-details" aria-labelledby={`${formId}-drive-details`}>
+              <div className="drive-details-heading">
+                <CarFront aria-hidden="true" />
+                <div><h3 id={`${formId}-drive-details`}>{translate(locale, "plannerEditor", "drivingEstimate")}</h3><p>{translate(locale, "plannerEditor", "drivingEstimateHint")}</p></div>
+              </div>
+              <div className="form-row">
+                <Field label={translate(locale, "plannerEditor", "distanceKm")} error={fieldErrors.driveDistanceKm}>
+                  <FieldInput type="number" inputMode="decimal" min="0.1" max="20000" step="0.1" value={driveDistanceKm} onChange={(event) => setDriveDistanceKm(event.target.value)} placeholder="120.0" disabled={!canEdit} />
+                </Field>
+                <Field label={translate(locale, "plannerEditor", "estimatedDriveTime")} error={fieldErrors.driveDurationMinutes}>
+                  <FieldInput type="number" inputMode="numeric" min="1" max="1440" step="1" value={driveDurationMinutes} onChange={(event) => setDriveDurationMinutes(event.target.value)} placeholder="90" disabled={!canEdit} />
+                </Field>
+              </div>
+              {(driveArrivalTarget || stopEndTime) && <div className="drive-backplan" role="status">
+                <p className="drive-backplan-context"><Clock aria-hidden="true" />{driveArrivalTarget
+                  ? translate(locale, "plannerEditor", "nextStopStartsAt", { title: driveArrivalTarget.title, time: driveArrivalTarget.time })
+                  : translate(locale, "plannerEditor", "arriveByTime", { time: stopEndTime })}</p>
+                {driveArrivalTarget && stopEndTime && stopEndTime !== driveArrivalTarget.time && <p className="field-hint">{translate(locale, "plannerEditor", "arriveByTime", { time: stopEndTime })}</p>}
+                {!driveDurationValue || !Number.isInteger(driveDurationValue) || !driveBufferIsValid
+                  ? <p className="field-hint">{translate(locale, "plannerEditor", "addDriveTimeToSuggestDeparture")}</p>
+                  : stopStartTime
+                    ? arrivalTimeGap !== null && <p className={`drive-backplan-result${arrivalTimeGap < 0 ? " is-late" : ""}`}>
+                      <Clock aria-hidden="true" />{arrivalTimeGap < 0
+                        ? translate(locale, "plannerClient", "driveEstimateAfterNextStop", { minutes: Math.abs(arrivalTimeGap), title: driveArrivalTarget!.title })
+                        : arrivalTimeGap === 0
+                          ? translate(locale, "plannerEditor", "estimatedArrivalAtNextStop", { title: driveArrivalTarget!.title })
+                          : translate(locale, "plannerEditor", "estimatedArrivalBeforeNextStop", { minutes: arrivalTimeGap, title: driveArrivalTarget!.title })}
+                    </p>
+                    : suggestedDeparture && <>
+                      <p className="drive-backplan-result"><Clock aria-hidden="true" />{suggestedDeparture.dayOffset < 0
+                        ? translate(locale, "plannerEditor", "leavePreviousDayAt", { time: suggestedDeparture.time })
+                        : translate(locale, "plannerEditor", "leaveByTime", { time: suggestedDeparture.time })}</p>
+                      {canEdit && suggestedDeparture.dayOffset === 0 && <Button type="button" variant="outline" className="drive-set-departure" onClick={() => setStopStartTime(suggestedDeparture.time)}>
+                        {translate(locale, "plannerEditor", "useSuggestedDeparture", { time: suggestedDeparture.time })}
+                      </Button>}
+                    </>}
+              </div>}
+              <Field label={translate(locale, "plannerEditor", "extraDrivingTime")} error={fieldErrors.driveBufferMinutes}>
+                <FieldInput type="number" inputMode="numeric" min="0" max="600" step="5" value={driveBufferMinutes} onChange={(event) => setDriveBufferMinutes(event.target.value)} placeholder="20" disabled={!canEdit} />
+              </Field>
+              <p className="field-hint">{translate(locale, "plannerEditor", "extraDrivingTimeHint")}</p>
+              {estimatedArrival && <p className="drive-arrival-estimate"><Clock aria-hidden="true" />{translate(locale, "plannerEditor", "estimatedArrival", {
+                time: estimatedArrival.time,
+                nextDay: estimatedArrival.dayOffset ? translate(locale, "plannerEditor", "nextDay") : "",
+              })}</p>}
+              {drivingDirectionsUrl && <Button asChild type="button" variant="outline" className="drive-directions-button">
+                <a href={drivingDirectionsUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{translate(locale, "plannerClient", "openDrivingDirections")}</a>
+              </Button>}
+            </section>}
           </>}
           <div className="planner-editor-sections">
             <EditorSection title={translate(locale, "plannerEditor", "time")} icon={Clock}
               open={showStopTime || undefined}>
               <div className="form-row">
-                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureTime") : translate(locale, "plannerEditor", "startTime")} error={fieldErrors.startTime}><ClearableDateTimeInput name="startTime" type="time" defaultValue={editor.item?.startTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
-                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalTime") : translate(locale, "plannerEditor", "endTime")} error={fieldErrors.endTime}><ClearableDateTimeInput name="endTime" type="time" defaultValue={editor.item?.endTime ?? ""} locale={locale} disabled={!canEdit} /></Field>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "departureTime") : translate(locale, "plannerEditor", "startTime")} error={fieldErrors.startTime}><ClearableDateTimeInput name="startTime" type="time" value={stopStartTime} onValueChange={setStopStartTime} locale={locale} disabled={!canEdit} /></Field>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalTime") : translate(locale, "plannerEditor", "endTime")} error={fieldErrors.endTime}><ClearableDateTimeInput name="endTime" type="time" value={stopEndTime} onValueChange={setStopEndTime} locale={locale} disabled={!canEdit} /></Field>
               </div>
               <EditorSection title={translate(locale, "plannerEditor", "overnightTimeZones")} icon={Globe2} open={showOvernight || undefined}>
                 <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "arrivalDateOptional") : translate(locale, "plannerEditor", "endDateOptional")} error={fieldErrors.endDate}><ClearableDateTimeInput type="date" value={stopEndDate} onValueChange={setStopEndDate} locale={locale} disabled={!canEdit} /></Field>

@@ -18,6 +18,7 @@ export function WorkspaceList({ entries, className, locale, searchLabel, clearLa
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const showSearch = entries.length > 1;
+  const tracksTripFocus = className.split(/\s+/).includes("trip-list");
   const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase(locale);
   const words = showSearch ? normalize(query).trim().split(/\s+/).filter(Boolean) : [];
   const results = entries.map((entry) => {
@@ -36,7 +37,13 @@ export function WorkspaceList({ entries, className, locale, searchLabel, clearLa
           search.current?.focus();
         }}><X aria-hidden="true" /></Button>}
       </div>}
-      <div className={className}>
+      <div className={className}
+        onPointerDownCapture={tracksTripFocus ? (event) => { event.currentTarget.dataset.inputModality = "pointer"; } : undefined}
+        onKeyDownCapture={tracksTripFocus ? (event) => {
+          if (["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].includes(event.key)) {
+            event.currentTarget.dataset.inputModality = "keyboard";
+          }
+        } : undefined}>
         {results.map(({ id, content, matches }) => <div key={id} className="workspace-list-entry" hidden={!matches}>{content}</div>)}
       </div>
       <div role="status">{!results.some(({ matches }) => matches) && words.length > 0 && <p className="workspace-search-empty">{emptyLabel}</p>}</div>

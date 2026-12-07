@@ -2,6 +2,7 @@ import { attachmentDownloadName } from "@/lib/attachment-download-name";
 import { getCurrentAccount } from "@/lib/accounts";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrismaClient } from "@/lib/prisma";
+import { getEditableTrip } from "@/lib/trip-access";
 import { deleteTripFileObject, downloadTripFile, getSupabaseStorageConfig, TRIP_FILE_TYPES } from "@/lib/supabase-storage";
 
 const FILE_NAME_PATTERN = /^[0-9a-f-]{36}\.(?:avif|gif|jpg|png|webp|heic|heif|pdf|doc|docx|xls|xlsx|ppt|pptx|zip|ics|csv|txt)$/;
@@ -45,12 +46,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tri
 export async function DELETE(_request: Request, { params }: { params: Promise<{ tripId: string; fileName: string }> }) {
   const account = await getCurrentAccount();
   if (!account) return Response.json({ error: "Sign in to remove this upload." }, { status: 401 });
-  if (account.role === "VIEWER") return Response.json({ error: "This trip is view only." }, { status: 403 });
 
   const { tripId, fileName } = await params;
   if (!FILE_NAME_PATTERN.test(fileName)) return Response.json({ error: "File not found." }, { status: 404 });
   const db = getPrismaClient();
-  const trip = await db.trip.findFirst({ where: { id: tripId, ownerId: account.id }, select: { id: true } });
+  const trip = await getEditableTrip(tripId, account.id);
   if (!trip) return Response.json({ error: "This trip is not available to your account." }, { status: 404 });
   const attached = await db.tripAttachment.findUnique({ where: { tripId_fileName: { tripId, fileName } }, select: { id: true } });
   if (attached) return Response.json({ error: "Save the editor to remove an attached file." }, { status: 409 });

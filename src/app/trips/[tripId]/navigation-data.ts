@@ -1,5 +1,4 @@
 import { cache } from "react";
-import type { UserRole } from "@/generated/prisma/enums";
 import { getPrismaClient } from "@/lib/prisma";
 import type { RecentTripRecord } from "./types";
 
@@ -7,7 +6,7 @@ function dateKey(date: Date | null) {
   return date?.toISOString().slice(0, 10) ?? null;
 }
 
-export const getTripNavigationData = cache(async (tripId: string, userId: string, role: UserRole) => {
+export const getTripNavigationData = cache(async (tripId: string, userId: string) => {
   const db = getPrismaClient();
   const [trip, accessibleTrips] = await Promise.all([
     db.trip.findFirst({
@@ -15,7 +14,7 @@ export const getTripNavigationData = cache(async (tripId: string, userId: string
       select: { id: true, ownerId: true, title: true, location: true, startsOn: true, endsOn: true, coverImageUrl: true },
     }),
     db.trip.findMany({
-      where: role === "VIEWER" ? { shares: { some: { userId } } } : { ownerId: userId },
+      where: { OR: [{ ownerId: userId }, { shares: { some: { userId } } }] },
       orderBy: { updatedAt: "desc" },
       take: 8,
       select: { id: true, title: true, location: true, startsOn: true, endsOn: true, coverImageUrl: true },

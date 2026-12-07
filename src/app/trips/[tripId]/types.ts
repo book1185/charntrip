@@ -36,6 +36,9 @@ export type ItemRecord = {
   destination: string | null;
   transportMode: string | null;
   transportModeOther: string | null;
+  driveDurationMinutes: number | null;
+  driveDistanceKm: number | null;
+  driveBufferMinutes: number | null;
   notes: string | null;
   imageUrl: string | null;
   transportBookingId: string | null;
@@ -152,6 +155,6 @@ export type EditorState =
   | { kind: "trip" }
   | { kind: "day"; dayId: string }
   | { kind: "traveler"; dayId?: string; traveler?: TravelerRecord }
-  | { kind: "item"; dayId: string; item?: ItemRecord; copy?: boolean }
+  | { kind: "item"; dayId: string; item?: ItemRecord; draft?: Partial<ItemRecord>; copy?: boolean; insertAfterRef?: string; driveArrivalTarget?: { time: string; title: string } }
   | { kind: "booking"; booking?: BookingRecord; bookingKind?: "STAY" | "RENTAL" | "PASS" }
   | { kind: "money"; entry?: MoneyEntryRecord; dayId?: string; bookingId?: string; itemId?: string };

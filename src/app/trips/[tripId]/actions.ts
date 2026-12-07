@@ -28,6 +28,8 @@ import { dateKey, dateRangeKeys as getDateKeys, dayOffset, itineraryDateKeys, MA
 import { validateStopTiming, validTimeZone } from "@/lib/stop-timing";
 import { stayRoomCostTitle } from "./planner-money";
 import type { ActionResult } from "./types";
+import { getEditableTrip } from "@/lib/trip-access";
+import { isPhotoResourceUrl, MAX_PHOTO_URLS } from "@/lib/resource-urls";
 
 type LinkInput = { label: string; url: string };
 type FileAttachmentInput = { fileName: string; name: string; contentType: string; sizeBytes: number; position: number };
@@ -206,8 +208,7 @@ function payerFromPayments(fallback: string | null, payments: ParsedMoneyPayment
 async function writableTrip(tripId: string) {
   const user = await getCurrentAccount();
   if (!user) return { error: "Sign in to make changes." } as const;
-  if (user.role === "VIEWER") return { error: "This trip is view only." } as const;
-  const trip = await getPrismaClient().trip.findFirst({ where: { id: tripId, ownerId: user.id }, select: { id: true } });
+  const trip = await getEditableTrip(tripId, user.id);
   return trip ? { user, trip } as const : { error: "This trip is not available to your account." } as const;
 }
 
@@ -417,11 +418,20 @@ function validTime(value: unknown) {
   return typeof value === "string" && TIME_PATTERN.test(value) ? value : false;
 }
 
+function optionalNumber(value: unknown): number | null | false {
+  if (value === "" || value === null || value === undefined) return null;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  if (typeof value === "string" && !value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : false;
+}
+
 async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: string, input: {
   id?: string; dayId: string; title: string; category: string; icon?: string; startTime?: string; endTime?: string;
   endDate?: string; startTimeZone?: string; endTimeZone?: string;
   location?: string; googleMapsUrl?: string; origin?: string; destination?: string; transportMode?: string; transportModeOther?: string; notes?: string; imageUrl?: string; attachments?: string;
   attendanceMode?: string; travelerIds?: string[]; links?: string; transportBookingId?: string;
+  driveDurationMinutes?: string | number; driveDistanceKm?: string | number; driveBufferMinutes?: string | number; insertAfterRef?: string;
 }): Promise<ActionResult & { id?: string }> {
   if (!tx) {
     const access = await writableTrip(tripId);
@@ -460,12 +470,30 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
   const transportMode = category === ItemCategory.TRANSPORT && Object.values(TransportMode).includes(input.transportMode as TransportMode)
     ? input.transportMode as TransportMode
     : null;
+  const isDrive = transportMode === TransportMode.CAR;
+  const driveDurationInput = isDrive ? optionalNumber(input.driveDurationMinutes) : null;
+  const driveDistanceInput = isDrive ? optionalNumber(input.driveDistanceKm) : null;
+  const driveBufferInput = isDrive ? optionalNumber(input.driveBufferMinutes) : null;
+  const driveErrors: Record<string, string> = {};
+  if (driveDurationInput === false || (typeof driveDurationInput === "number" && (!Number.isInteger(driveDurationInput) || driveDurationInput < 1 || driveDurationInput > 1440))) {
+    driveErrors.driveDurationMinutes = "Enter a driving time from 1 to 1,440 minutes.";
+  }
+  if (driveDistanceInput === false || (typeof driveDistanceInput === "number" && (driveDistanceInput <= 0 || driveDistanceInput > 20000 || Math.round(driveDistanceInput * 10) !== driveDistanceInput * 10))) {
+    driveErrors.driveDistanceKm = "Enter a distance above 0 and up to 20,000 km, using at most one decimal place.";
+  }
+  if (driveBufferInput === false || (typeof driveBufferInput === "number" && (!Number.isInteger(driveBufferInput) || driveBufferInput < 0 || driveBufferInput > 600))) {
+    driveErrors.driveBufferMinutes = "Enter extra time from 0 to 600 minutes.";
+  }
+  if (Object.keys(driveErrors).length) return { ok: false, fieldErrors: driveErrors };
   const imageUrl = cleanText(input.imageUrl, 1000);
   const attachments = parseAttachments(input.attachments);
   if (imageUrl && !isValidImageUrl(imageUrl, tripId)) return { ok: false, fieldErrors: { imageUrl: "Enter a full image URL." } };
   if (attachments === null) return { ok: false, fieldErrors: { attachments: "Check the attached files and try again." } };
   const links = parseLinks(input.links);
   if (!links) return { ok: false, fieldErrors: { links: "Enter an http(s) URL or a same-site path starting with /." } };
+  if (links.filter(({ label, url }) => isPhotoResourceUrl(label, url)).length > MAX_PHOTO_URLS) {
+    return { ok: false, fieldErrors: { links: "Use up to 8 image URLs." } };
+  }
   const googleMapsUrlInput = cleanText(input.googleMapsUrl, 1000);
   const googleMapsUrl = googleMapsUrlInput ? normalizeGoogleMapsUrl(googleMapsUrlInput) : null;
   if (googleMapsUrlInput && !googleMapsUrl) return { ok: false, fieldErrors: { googleMapsUrl: "Enter a valid Google Maps link." } };
@@ -490,6 +518,9 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
     destination: category === ItemCategory.TRANSPORT ? cleanText(input.destination, 160) || null : null,
     transportMode,
     transportModeOther: transportMode === TransportMode.OTHER ? cleanText(input.transportModeOther, 80) || null : null,
+    driveDurationMinutes: isDrive && typeof driveDurationInput === "number" ? driveDurationInput : null,
+    driveDistanceKm: isDrive && typeof driveDistanceInput === "number" ? Math.round(driveDistanceInput * 10) / 10 : null,
+    driveBufferMinutes: isDrive && typeof driveBufferInput === "number" ? driveBufferInput : null,
     notes: cleanText(input.notes, 3000) || null,
     imageUrl: imageUrl || null,
     attendanceMode,
@@ -509,6 +540,16 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
       saved = await tx.itineraryItem.update({ where: { id: existing.id }, data });
     } else {
       saved = await tx.itineraryItem.create({ data: { ...data, tripId, position: (max[0]?.max ?? -1) + 1 } });
+      if (input.insertAfterRef) {
+        const entries = await dayEntries(tx, input.dayId);
+        const newEntryIndex = entries.findIndex((entry) => entry.ref === `item:${saved.id}`);
+        if (newEntryIndex >= 0) entries.splice(newEntryIndex, 1);
+        const insertionIndex = entries.findIndex((entry) => entry.ref === input.insertAfterRef);
+        if (insertionIndex >= 0) {
+          entries.splice(insertionIndex + 1, 0, { ref: `item:${saved.id}`, kind: "item", id: saved.id, position: insertionIndex + 1, startTime: saved.startTime });
+          await saveEntryPositions(tx, input.dayId, entries);
+        }
+      }
     }
     await tx.itemTraveler.deleteMany({ where: { itemId: saved.id } });
     if (travelerIds.length) await tx.itemTraveler.createMany({ data: travelerIds.map((travelerId) => ({ itemId: saved.id, travelerId })) });
@@ -759,6 +800,9 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
   if (billableDays !== null && (!Number.isInteger(billableDays) || billableDays < 1 || billableDays > 366)) return { ok: false, fieldErrors: { billableDays: "Enter agreed days from 1 to 366." } };
   const links = parseLinks(input.links);
   if (!links) return { ok: false, fieldErrors: { links: "Enter an http(s) URL or a same-site path starting with /." } };
+  if (links.filter(({ label, url }) => isPhotoResourceUrl(label, url)).length > MAX_PHOTO_URLS) {
+    return { ok: false, fieldErrors: { links: "Use up to 8 image URLs." } };
+  }
   const travelerIds = await validTravelerIds(tripId, cleanIds(input.travelerIds), tx);
   const db = tx ?? getPrismaClient();
   const existing = input.id ? await db.booking.findFirst({ where: { id: input.id, tripId }, select: { id: true, icon: true, startDate: true, endDate: true } }) : null;
@@ -1167,6 +1211,7 @@ export async function updateTrip(...args: ActionArgs<typeof updateTripInTrip>) {
 export async function deleteTrip(tripId: string): Promise<ActionResult> {
   const access = await writableTrip(tripId);
   if ("error" in access) return { ok: false, error: access.error };
+  if (access.trip.ownerId !== access.user.id) return { ok: false, error: "Only the trip owner can delete this trip." };
 
   const db = getPrismaClient();
   const removed = await db.$transaction(async (tx) => {
@@ -1273,6 +1318,13 @@ function planText(row: Record<string, unknown>, key: string, fallback = "") {
   return value;
 }
 
+function planOptionalNumber(row: Record<string, unknown>, key: string) {
+  const value = row[key];
+  if (value == null) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new PlanError(`${key} must be a number.`);
+  return value;
+}
+
 function planEnum<T extends string>(row: Record<string, unknown>, key: string, values: Record<string, T>, fallback: T) {
   const value = planText(row, key, fallback);
   if (!Object.values(values).includes(value as T)) throw new PlanError(`Invalid ${key}: ${value}.`);
@@ -1318,7 +1370,7 @@ const planFields: Record<string, string[]> = {
   travelers: ["id", "name", "email"],
   days: ["date", "title", "route", "travelers", "order"],
   bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "returnLocation", "returnGoogleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip"],
-  stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "transportMode", "transportModeOther", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
+  stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "transportMode", "transportModeOther", "driveDurationMinutes", "driveDistanceKm", "driveBufferMinutes", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
   costs: ["id", "title", "amount", "perTraveler", "currency", "category", "stage", "scope", "splitMode", "followsAttendance", "travelers", "shares", "date", "stop", "booking", "paymentStatus", "payer", "payments", "attachments"],
   remove: ["costs", "stops", "bookings"],
 };
@@ -1384,7 +1436,7 @@ function planHasAttachments(value: unknown) {
 
 export async function applyTripJson(existingTripId: string | null, source: string): Promise<ActionResult & { tripId?: string }> {
   const user = await getCurrentAccount();
-  if (!user || user.role === "VIEWER") return { ok: false, error: "Sign in with an account that can edit trips." };
+  if (!user) return { ok: false, error: "Sign in with an account that can edit trips." };
   if (typeof source !== "string" || source.length > 450_000) return { ok: false, error: "Use JSON under 450,000 characters." };
   let decoded: unknown;
   try {
@@ -1406,7 +1458,10 @@ export async function applyTripJson(existingTripId: string | null, source: strin
     const tripId = await getPrismaClient().$transaction(async (tx) => {
       let tripId = existingTripId;
       if (tripId !== null) {
-        const trip = await tx.trip.findFirst({ where: { id: tripId, ownerId: user.id }, select: { id: true } });
+        const trip = await tx.trip.findFirst({
+          where: { id: tripId, OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id, role: "COLLABORATOR" } } }] },
+          select: { id: true },
+        });
         if (!trip) throw new PlanError("This trip is not available to your account.");
       } else {
         const details = planObject(plan.trip, "trip");
@@ -1502,6 +1557,9 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           origin: planText(row, "origin"), destination: planText(row, "destination"),
           transportMode: row.transportMode == null ? undefined : planEnum(row, "transportMode", TransportMode, TransportMode.OTHER),
           transportModeOther: planText(row, "transportModeOther"),
+          driveDurationMinutes: planOptionalNumber(row, "driveDurationMinutes"),
+          driveDistanceKm: planOptionalNumber(row, "driveDistanceKm"),
+          driveBufferMinutes: planOptionalNumber(row, "driveBufferMinutes"),
           location: planText(row, "location"), googleMapsUrl: planText(row, "googleMapsUrl"), notes: planText(row, "notes"), imageUrl: planText(row, "imageUrl"),
           attendanceMode: row.travelers == null ? "FOLLOW_DAY" : "SELECTED",
           travelerIds: row.travelers == null ? undefined : planRefs(row.travelers, people, "traveler"),

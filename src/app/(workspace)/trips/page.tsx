@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { translate } from "@/lib/messages";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, ChevronDown, Clock, MapPin, Plus, Share2, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, MapPin, Plus, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/action-dialog";
 import { WorkspaceList } from "@/components/workspace-list";
@@ -15,11 +15,11 @@ import { getPrismaClient } from "@/lib/prisma";
 import { DEFAULT_TRIP_CURRENCY } from "@/lib/currency";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { TripLibraryOptions } from "@/app/trips/[tripId]/plan-json-editor";
-import { createTrip, shareTrip } from "@/app/trips/actions";
+import { createTrip } from "@/app/trips/actions";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToastOnMount } from "@/components/ui/toast";
 import { TripLibrarySkeleton } from "@/components/route-skeletons";
+import { TripSharingDialog } from "@/components/trip-sharing-dialog";
 
 export const instant = false;
 
@@ -28,17 +28,19 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
   if (!user) redirect("/login");
   const { error, new: newTrip } = await searchParams;
 
-  const canCreate = user.role !== "VIEWER";
   const locale = await getLocale();
   const t = getMessages(locale);
   const copy = t.copy.workspaceTrips;
   const db = getPrismaClient();
   const trips = await db.trip.findMany({
-    where: canCreate ? { ownerId: user.id } : { shares: { some: { userId: user.id } } },
-    include: { owner: { select: { name: true } }, _count: { select: { days: true, travelers: true } } },
+    where: { OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] },
+    include: {
+      owner: { select: { name: true } },
+      shares: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
+      _count: { select: { days: true, travelers: true } },
+    },
     orderBy: { updatedAt: "desc" },
   });
-  const viewers = !canCreate ? [] : await db.user.findMany({ where: { role: "VIEWER", id: { not: user.id } }, select: { email: true }, orderBy: { email: "asc" } });
   const errorMessage = error ? copy.errors[error as keyof typeof copy.errors] ?? copy.errors.invalid : null;
   const formatDates = (start: Date | null, end: Date | null) => {
     if (!start && !end) return null;
@@ -56,10 +58,10 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
         {errorMessage && <ToastOnMount message={errorMessage} kind="error" clearParams="error" />}
         <div className="workspace-heading trip-library-heading">
           <div className="trip-library-heading-copy">
-            <h1>{canCreate ? t.myTrips : t.sharedTrips}</h1>
-            {!trips.length && <p>{canCreate ? t.tripsIntro : copy.openATripSomeoneHasSharedWithYou}</p>}
+            <h1>{copy.yourTrips}</h1>
+            {!trips.length && <p>{t.tripsIntro}</p>}
           </div>
-          {canCreate && <div className="trip-library-actions"><ActionDialog
+          <div className="trip-library-actions"><ActionDialog
             key={newTrip ?? "list"}
             initialOpen={newTrip === "1"}
             trigger={<Button className="new-trip-trigger"><Plus aria-hidden="true" /> {t.newTrip}</Button>}
@@ -92,16 +94,18 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
             label={translate(locale === "th", "workspaceTrips", "importJson")}
             optionsLabel={translate(locale === "th", "workspaceTrips", "moreTripOptions")}
             locale={locale}
-          /></div>}
+          /></div>
         </div>
-        {trips.length ? <section aria-label={canCreate ? t.myTrips : t.sharedTrips}>
+        {trips.length ? <section aria-label={copy.yourTrips}>
           <WorkspaceList className="trip-list" locale={locale} searchLabel={copy.findATrip} clearLabel={t.copy.workspaceSearch.clear} emptyLabel={copy.noMatchingTrips} entries={trips.map((trip) => {
             const dates = formatDates(trip.startsOn, trip.endsOn);
             const days = trip._count.days;
             const travelers = trip._count.travelers;
             const location = trip.location?.trim();
-            const hasFooter = days > 0 || travelers > 0 || !canCreate;
-            return { id: trip.id, terms: [trip.title, trip.location ?? "", canCreate ? "" : trip.owner.name], content: <article className="trip-row">
+            const isOwner = trip.ownerId === user.id;
+            const memberAccess = trip.shares.find(({ userId }) => userId === user.id);
+            const hasFooter = days > 0 || travelers > 0 || !isOwner;
+            return { id: trip.id, terms: [trip.title, trip.location ?? "", isOwner ? "" : trip.owner.name], content: <article className="trip-row">
             <Link className="trip-row-link" href={`/trips/${trip.id}`}>
               <TripCover src={trip.coverImageUrl} itineraryDays={days} />
               <div className="trip-card-copy">
@@ -124,31 +128,17 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
                 <UsersRound size={15} aria-hidden="true" />
                 {translate(locale, "workspaceTrips", travelers === 1 ? "travelerCountOne" : "travelerCountMany", { count: travelers })}
               </span>}
-              {!canCreate && <span className="trip-card-owner">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>}
+              {!isOwner && <>
+                <span className="trip-card-owner">{translate(locale, "workspaceTrips", "sharedBy")} {trip.owner.name}</span>
+                <span className="trip-access-badge">{translate(locale, "workspaceTrips", memberAccess?.role === "COLLABORATOR" ? "collaborator" : "viewOnly")}</span>
+              </>}
             </footer>}
-            {canCreate && <ActionDialog
-              trigger={<Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(locale === "th", "workspaceTrips", "share")} ${trip.title}`}><Share2 aria-hidden="true" /></Button>}
-              title={translate(locale === "th", "workspaceTrips", "shareTriptitle", { "tripTitle": trip.title })}
-              description={translate(locale === "th", "workspaceTrips", "shareAsViewOnly")}
-              action={shareTrip}
-              successMessage={translate(locale, "workspaceTrips", "tripShared")}
-              submit={viewers.length ? (translate(locale === "th", "workspaceTrips", "shareTrip")) : undefined}
-              locale={locale}
-            >
-              <input type="hidden" name="tripId" value={trip.id} />
-              {viewers.length ? <div className="app-field">
-                <label htmlFor={`share-${trip.id}`}>{translate(locale === "th", "workspaceTrips", "viewer")}</label>
-                <Select name="email" required>
-                  <SelectTrigger id={`share-${trip.id}`}><SelectValue placeholder={translate(locale === "th", "workspaceTrips", "chooseAViewer")} /></SelectTrigger>
-                  <SelectContent>{viewers.map((viewer) => <SelectItem key={viewer.email} value={viewer.email}>{viewer.email}</SelectItem>)}</SelectContent>
-                </Select>
-              </div> : <p className="text-muted-foreground">{translate(locale === "th", "workspaceTrips", "thereAreNoViewOnlyAccountsAvailableYet")}</p>}
-            </ActionDialog>}
+            {isOwner && <TripSharingDialog tripId={trip.id} tripTitle={trip.title} ownerName={trip.owner.name} shares={trip.shares} locale={locale} />}
           </article> };
           })} />
         </section> : <div className="empty-trips">
           <TravelIllustration variant="map" className="empty-state-art" />
-          <div><h2>{canCreate ? t.nextTrip : t.sharedTrips}</h2><p>{canCreate ? (translate(locale === "th", "workspaceTrips", "addYourFirstDayAndStops")) : t.sharedTripsEmpty}</p></div>
+          <div><h2>{t.nextTrip}</h2><p>{translate(locale === "th", "workspaceTrips", "addYourFirstDayAndStops")}</p></div>
         </div>}
       </main>
   );

@@ -11,7 +11,11 @@ enum UserRole {
   SUPERADMIN
   ADMIN
   USER
-  VIEWER
+}
+
+enum TripShareRole {
+  COLLABORATOR
+  VIEW_ONLY
 }
 
 enum ItemCategory {
@@ -194,6 +198,7 @@ model TripAttachment {
 model TripShare {
   tripId    String
   userId    String
+  role      TripShareRole @default(VIEW_ONLY)
   trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -268,6 +273,9 @@ model ItineraryItem {
   destination        String?
   transportMode      TransportMode?
   transportModeOther String?
+  driveDurationMinutes Int?
+  driveDistanceKm      Float?
+  driveBufferMinutes   Int?
   notes              String?
   imageUrl           String?
   attendanceMode     AttendanceMode      @default(FOLLOW_DAY)

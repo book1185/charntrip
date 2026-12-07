@@ -28,7 +28,7 @@ export function AppHeader({ language, page, account, tripSwitcher }: AppHeaderPr
         <Brand label={t.backHome} />
         {account && <WorkspaceLinks
           ariaLabel={t.workspaceNavigation}
-          tripsLabel={account.role === "VIEWER" ? t.sharedTrips : t.myTrips}
+          tripsLabel={t.allTrips}
           usersLabel={t.manageUsers}
           role={account.role}
         />}
@@ -50,7 +50,7 @@ export function AppHeader({ language, page, account, tripSwitcher }: AppHeaderPr
                 </div>
                 <WorkspaceLinks
                   ariaLabel={t.workspaceNavigation}
-                  tripsLabel={account.role === "VIEWER" ? t.sharedTrips : t.myTrips}
+                  tripsLabel={t.allTrips}
                   usersLabel={t.manageUsers}
                   role={account.role}
                   inMenu

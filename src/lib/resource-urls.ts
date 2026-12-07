@@ -1,4 +1,5 @@
 export type ResourceUrlKind = "auto" | "photo" | "pdf" | "link";
+export const MAX_PHOTO_URLS = 8;
 
 const resourceLabelPrefix = /^\[(photo|pdf|link)\](?:\s|$)/i;
 
@@ -18,13 +19,36 @@ export function encodeResourceLabel(kind: ResourceUrlKind, label: string) {
 
 export function inferResourceUrlKind(value: string): ResourceUrlKind {
   try {
-    const path = new URL(value, "https://example.invalid").pathname.toLowerCase();
+    const parsed = new URL(value, "https://example.invalid");
+    const path = parsed.pathname.toLowerCase();
     if (/\.(?:avif|gif|jpe?g|png|webp)$/.test(path)) return "photo";
     if (/\.pdf$/.test(path)) return "pdf";
+
+    const format = parsed.searchParams.get("format")
+      ?? parsed.searchParams.get("fm")
+      ?? parsed.searchParams.get("ext")
+      ?? parsed.searchParams.get("type")
+      ?? parsed.searchParams.get("mime");
+    if (format && /^(?:image(?:\/(?:avif|gif|jpe?g|png|webp))?|avif|gif|jpe?g|png|webp)$/i.test(format)) return "photo";
+
+    // Many photo hosts use extensionless CDN URLs. Their path or host still
+    // identifies the resource as an image even when the URL has no suffix.
+    if (/(?:^|\/)(?:images?|photos?|img|media|gallery|thumbnails?)(?:\/|$)/i.test(path)) return "photo";
+    if (/^(?:images?|img|photos?)\./i.test(parsed.hostname)
+      || /(?:^|\.)bstatic\.com$/i.test(parsed.hostname)
+      || /(?:^|\.)googleusercontent\.com$/i.test(parsed.hostname)
+      || /(?:^|\.)cloudinary\.com$/i.test(parsed.hostname)) return "photo";
   } catch {
     // An incomplete URL stays in automatic mode until it can be checked.
   }
   return "auto";
+}
+
+export function isPhotoResourceUrl(label: string, url: string) {
+  if (!url.trim()) return false;
+  const decoded = decodeResourceLabel(label);
+  const kind = decoded.kind === "auto" ? inferResourceUrlKind(url) : decoded.kind;
+  return kind === "photo";
 }
 
 export function resourceUrlHasFileExtension(value: string) {

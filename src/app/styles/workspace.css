@@ -281,6 +281,7 @@ html[lang="th"] :is(.auth-panel h1, .workspace-heading h1) { line-height: 1.2; l
 .trip-row-link:hover .trip-row-arrow, .trip-row-link:focus-visible .trip-row-arrow { background: var(--secondary); color: var(--primary); }
 .trip-share-trigger { border-color: var(--border); border-radius: 50%; background: var(--card); color: var(--muted-foreground); }
 .trip-share-trigger:hover:not(:disabled) { border-color: var(--input); background: var(--secondary); color: var(--primary); }
+.trip-access-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--tone-river) 22%, var(--border)); border-radius: 999px; background: color-mix(in srgb, var(--tone-river-soft) 72%, var(--card)); color: var(--tone-river); font-size: 12px; font-weight: 550; line-height: 1.25; overflow-wrap: anywhere; }
 .trip-library-overflow-trigger { border-color: var(--border); background: var(--card); color: var(--muted-foreground); }
 .trip-library-overflow-trigger:hover:not(:disabled) { border-color: var(--input); background: var(--secondary); color: var(--primary); }
 

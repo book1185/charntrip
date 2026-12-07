@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { translate } from "@/lib/messages";
-import { decodeResourceLabel, encodeResourceLabel, inferResourceUrlKind, resourceUrlHasFileExtension, type ResourceUrlKind } from "@/lib/resource-urls";
+import { decodeResourceLabel, encodeResourceLabel, inferResourceUrlKind, isPhotoResourceUrl, MAX_PHOTO_URLS, resourceUrlHasFileExtension, type ResourceUrlKind } from "@/lib/resource-urls";
 import type { LinkRecord } from "@/app/trips/[tripId]/types";
 
 type UrlRow = { id: number; url: string; label: string; kind: ResourceUrlKind };
@@ -64,7 +64,9 @@ export function ResourceUrlsField({
 }) {
   const thai = locale === "th";
   const [rows, setRows] = useState(() => initialRows(defaultValue, legacyImageUrl));
+  const [photoLimitReached, setPhotoLimitReached] = useState(false);
   const hasCapacity = rows.length < MAX_RESOURCE_URLS;
+  const photoCount = rows.filter((row) => isPhotoResourceUrl(encodeResourceLabel(row.kind, row.label), row.url)).length;
   const resourceKindLabels: Record<ResourceUrlKind, string> = {
     auto: translate(thai, "plannerEditor", "automatic"),
     photo: translate(thai, "fileAttachmentsField", "photo"),
@@ -73,6 +75,16 @@ export function ResourceUrlsField({
   };
 
   function updateRow(id: number, update: Partial<Pick<UrlRow, "url" | "kind">>) {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row) return;
+    const next = { ...row, ...update };
+    const wasPhoto = isPhotoResourceUrl(encodeResourceLabel(row.kind, row.label), row.url);
+    const becomesPhoto = isPhotoResourceUrl(encodeResourceLabel(next.kind, next.label), next.url);
+    if (!wasPhoto && becomesPhoto && photoCount >= MAX_PHOTO_URLS) {
+      setPhotoLimitReached(true);
+      return;
+    }
+    setPhotoLimitReached(false);
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...update } : row));
   }
 
@@ -84,6 +96,7 @@ export function ResourceUrlsField({
   }
 
   function removeRow(id: number) {
+    setPhotoLimitReached(false);
     setRows((current) => current.length === 1
       ? current.map((row) => row.id === id ? { ...row, url: "", label: "", kind: "auto" } : row)
       : current.filter((row) => row.id !== id));
@@ -110,7 +123,7 @@ export function ResourceUrlsField({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="auto">{translate(thai, "plannerEditor", "automatic")}</SelectItem>
-              <SelectItem value="photo">{translate(thai, "fileAttachmentsField", "photo")}</SelectItem>
+              <SelectItem value="photo" disabled={photoCount >= MAX_PHOTO_URLS && !isPhotoResourceUrl(encodeResourceLabel(row.kind, row.label), row.url)}>{translate(thai, "fileAttachmentsField", "photo")}</SelectItem>
               <SelectItem value="pdf">PDF</SelectItem>
               <SelectItem value="link">{translate(thai, "plannerEditor", "webLink")}</SelectItem>
             </SelectContent>
@@ -126,6 +139,7 @@ export function ResourceUrlsField({
         <Plus aria-hidden="true" />{translate(thai, "plannerEditor", "addUrl")}
       </Button>
       <span>{translate(thai, "plannerEditor", "photosPdfsAndLinksAreSupported")}</span>
+      {photoLimitReached && <span className="field-error" role="alert">{translate(thai, "plannerEditor", "maximumImageUrlCountReached")}</span>}
     </div>
     <input type="hidden" name={name} value={serializeRows(rows)} disabled={disabled} />
   </div>;

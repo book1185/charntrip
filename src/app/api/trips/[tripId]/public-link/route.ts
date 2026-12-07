@@ -4,7 +4,7 @@ import { getPrismaClient } from "@/lib/prisma";
 
 async function owner(tripId: string) {
   const account = await getCurrentAccount();
-  if (!account || account.role === "VIEWER") return false;
+  if (!account) return false;
   return Boolean(await getPrismaClient().trip.findFirst({ where: { id: tripId, ownerId: account.id }, select: { id: true } }));
 }
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
