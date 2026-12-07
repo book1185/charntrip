@@ -635,6 +635,18 @@
   .trips-library .trip-detail-line { font-size: 13px; }
 }
 @media (max-width: 540px) {
+  .trips-library { padding-top: 22px; }
+  .trips-library .trip-library-heading {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-bottom: var(--space-4);
+  }
+  .trips-library .trip-library-heading h1 { font-size: clamp(26px, 7.5vw, 36px); }
+  .trips-library .trip-library-actions { display: flex; width: auto; }
+  .trips-library .trip-library-actions .new-trip-trigger { width: auto; }
   .trips-library .empty-trips {
     min-height: 220px;
   }

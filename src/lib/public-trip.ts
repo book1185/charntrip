@@ -8,7 +8,7 @@ export async function getPublicLink(token: string) {
 }
 
 // Only the public document's fields and resources leave the server.
-export function readerTrip(trip: TripRecord, options: { token?: string; includeCosts: boolean; includeAttachments: boolean; includeRoomAssignments?: boolean; includeRoomCosts?: boolean }): TripRecord {
+export function readerTrip(trip: TripRecord, options: { token?: string; includeCosts: boolean; includeAttachments: boolean; includeRoomAssignments?: boolean; includeRoomCosts?: boolean; includeBookingCosts?: boolean }): TripRecord {
   const resource = (url: string | null) => {
     if (!url || !options.token) return url;
     const prefix = `/api/trips/${encodeURIComponent(trip.id)}/`;
@@ -17,6 +17,14 @@ export function readerTrip(trip: TripRecord, options: { token?: string; includeC
   };
   const attachments = (rows: TripRecord['attachments']) => options.includeAttachments ? rows.map(row => ({ ...row, url: resource(row.url) ?? "" })) : [];
   const links = (rows: TripRecord['bookings'][number]['links']) => rows.map(row => ({ ...row, url: resource(row.url) ?? "" }));
+  const visibleBookingPriceIds = new Set(trip.bookings
+    .filter(row => row.status === "ACTIVE" && (row.kind === "STAY" || row.kind === "RENTAL"))
+    .map(row => row.id));
+  const visibleCosts = options.includeCosts
+    ? trip.moneyEntries
+    : options.includeBookingCosts
+      ? trip.moneyEntries.filter(row => row.bookingId !== null && visibleBookingPriceIds.has(row.bookingId))
+      : [];
   return {
     ...trip, coverImageUrl: resource(trip.coverImageUrl), attachments: attachments(trip.attachments),
     travelers: trip.travelers.map(row => ({ ...row, email: null })),
@@ -26,12 +34,12 @@ export function readerTrip(trip: TripRecord, options: { token?: string; includeC
       rooms: options.includeRoomAssignments
         ? row.rooms?.map(room => ({ ...room }))
         : options.includeRoomCosts
-          ? row.rooms?.map(room => ({ ...room, costId: options.includeCosts ? room.costId : null, travelerIds: [] }))
+          ? row.rooms?.map(room => ({ ...room, costId: options.includeCosts || options.includeBookingCosts ? room.costId : null, travelerIds: [] }))
           : undefined,
       imageUrl: resource(row.imageUrl),
       links: links(row.links),
       attachments: attachments(row.attachments),
     })),
-    moneyEntries: options.includeCosts ? trip.moneyEntries.map(row => ({ ...row, payerId: null, payerName: null, shares: [], payments: [], attachments: attachments(row.attachments) })) : [],
+    moneyEntries: visibleCosts.map(row => ({ ...row, payerId: null, payerName: null, shares: [], payments: [], attachments: attachments(row.attachments) })),
   };
 }

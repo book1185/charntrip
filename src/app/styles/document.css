@@ -6,8 +6,9 @@
 .export-section-heading p, .export-hint { color: var(--muted-foreground); font-size: 13px; line-height: 1.65; margin: 0; }
 .export-pdf-section, .export-link-section { display: grid; gap: 16px; min-width: 0; }
 .export-pdf-section { gap: var(--space-2); }
-.export-link-section { border-top: 1px solid var(--border); padding-top: 24px; }
+.export-link-section { border-top: 1px solid var(--border); padding-top: 16px; }
 .export-pdf-section > a { justify-self: start; }
+.export-pdf-section > .task-options { margin-top: var(--space-2); }
 .export-options { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .export-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
 .export-expiry-field { display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: 16px; font-size: 14px; }
@@ -15,10 +16,11 @@
 .export-custom-expiry input { width: 100%; min-width: 0; }
 .export-share-result { padding: 16px; background: var(--secondary); border-radius: 12px; display: grid; gap: 8px; }
 .export-share-state { font-size: 13px; font-weight: 500; }
-.export-copy-row { display: grid; grid-template-columns: minmax(0,1fr) 44px 44px; gap: 4px; }
+.export-copy-row { display: grid; grid-template-columns: minmax(0, 1fr) var(--target) var(--target); gap: 4px; }
+.export-copy-row > [data-slot="button"] { width: var(--target); height: var(--target); }
 .export-copy-row input { font-size: 13px; background: var(--card); }
-.export-dialog-footer { justify-content: space-between; gap: 12px; }
-.export-dialog-footer > :last-child { margin-left: auto; }
+.export-link-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.export-link-actions > button { min-height: var(--target); }
 .export-settings-skeleton { --skeleton-base: color-mix(in srgb, var(--muted) 64%, var(--input)); --skeleton-glint: color-mix(in srgb, var(--card) 35%, var(--muted)); display: grid; gap: 16px; }
 .export-skeleton-copy { width: min(100%, 440px); height: 14px; }
 .export-skeleton-copy-short { width: min(58%, 250px); height: 12px; }
@@ -26,7 +28,7 @@
 .export-skeleton-label { width: min(72%, 140px); height: 14px; }
 .export-skeleton-control { width: 100%; height: var(--target); border-radius: 16px; }
 .export-skeleton-result { display: grid; gap: 10px; padding: 16px; border-radius: 12px; background: var(--secondary); }
-.export-skeleton-result > div { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 4px; }
+.export-skeleton-result > div { display: grid; grid-template-columns: minmax(0, 1fr) var(--target) var(--target); gap: 4px; }
 .export-skeleton-url { height: var(--target); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, var(--skeleton-base)); }
 .export-skeleton-action { height: var(--target); border-radius: 14px; }
 .export-revoke-confirm { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }

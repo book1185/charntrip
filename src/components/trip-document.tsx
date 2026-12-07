@@ -59,7 +59,7 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
       const imageAttachment = Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType);
       return {
         key: `file-${file.fileName}`, url: file.url, label: file.name,
-        photo: imageAttachment, file: true,
+        photo: false, file: true,
         imageAttachment,
         format: TRIP_IMAGE_TYPES[file.contentType as keyof typeof TRIP_IMAGE_TYPES]?.toUpperCase()
           ?? file.fileName.split(".").at(-1)?.toUpperCase()

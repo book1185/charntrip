@@ -20,5 +20,5 @@ export default async function SharedTrip({ params, searchParams }: {
   const requestedLocale = Array.isArray(query.lang) ? query.lang[0] : query.lang;
   const locale = requestedLocale === "th" || requestedLocale === "en" ? requestedLocale : await getLocale();
   if (!link || !loaded) return <MotionBoundary><main className="document-unavailable"><BrandLockup /><h1>{translate(locale === "th", "sharedTrip", "thisItineraryIsUnavailable")}</h1><p>{translate(locale === "th", "sharedTrip", "theLinkMayHaveExpiredOrBeenDisabledAskTheTripOwnerForANewLink")}</p></main></MotionBoundary>;
-  return <MotionBoundary><TripDocument trip={readerTrip(loaded.plannerTrip, { ...link, includeRoomCosts: true })} locale={locale} shared expiresAt={link.expiresAt?.toISOString()} /></MotionBoundary>;
+  return <MotionBoundary><TripDocument trip={readerTrip(loaded.plannerTrip, { ...link, includeRoomCosts: true, includeBookingCosts: true })} locale={locale} shared expiresAt={link.expiresAt?.toISOString()} /></MotionBoundary>;
 }

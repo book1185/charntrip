@@ -24,8 +24,8 @@ export function TripSwitcher({ label, tripTitle, tripTitles, closeLabel, childre
         <Button type="button" variant="ghost" className="trip-switcher-trigger" aria-label={`${label}: ${activeTripTitle}`} title={activeTripTitle}>
           <MapPin className="trip-switcher-pin" aria-hidden="true" />
           <span className="grid min-w-0 gap-0.5 text-start leading-tight">
-            <span className="block text-[11px] font-normal text-muted-foreground">{label}</span>{" "}
-            <strong className="block truncate text-[13px] font-semibold">{activeTripTitle}</strong>
+            <span className="trip-switcher-label block text-[11px] font-normal text-muted-foreground">{label}</span>
+            <strong className="trip-switcher-trip-name block truncate text-[13px] font-semibold">{activeTripTitle}</strong>
           </span>
           <ChevronDown className="trip-switcher-chevron size-3.5" aria-hidden="true" />
         </Button>

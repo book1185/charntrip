@@ -216,6 +216,7 @@ function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay,
 
   const index = Math.max(0, days.findIndex(({ id }) => id === selectedId));
   const currentDate = formatDay(days[index].date, locale, { weekday: "long", month: "short", day: "numeric" });
+  const compactDate = formatDay(days[index].date, locale, { weekday: "short", month: "short", day: "numeric" });
   const jumpLabel = translate(thai, "plannerClient", "chooseDay");
   return <div className="day-strip-wrap" data-short-trip={days.length <= 3 || undefined} data-single-day={days.length === 1 || undefined}>
     <div ref={strip} className="day-strip" role="group" aria-label={translate(thai, "plannerClient", "tripDays")}>
@@ -234,7 +235,7 @@ function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay,
         <Select value={selectedId ?? undefined} onValueChange={onSelect}>
         <SelectTrigger className="day-jump-trigger" aria-label={`${jumpLabel}: ${currentDate}`} title={jumpLabel}>
           <CalendarDays className="day-jump-icon" size={18} aria-hidden="true" />
-          <span className="day-jump-label">{currentDate}</span>
+          <span className="day-jump-label">{compactDate}</span>
         </SelectTrigger>
         <SelectContent className="day-jump-content" fitContent>
           {days.map((day, index) => <SelectItem key={day.id} value={day.id}>
@@ -306,10 +307,8 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   const switchingTrip = Boolean(routeTripId && routeTripId !== trip.id);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PlannerTab>("itinerary");
-  const [tabsHidden, setTabsHidden] = useState(false);
   const tabsRoot = useRef<HTMLDivElement>(null);
   const tabsList = useRef<HTMLDivElement>(null);
-  const lastScrollY = useRef(0);
   const tabScrollOffsets = useRef<Partial<Record<PlannerTab, number>>>({});
   const pendingTabOffset = useRef<number | null>(null);
   const [requestedDayId, setSelectedDayId] = useState<string | null>(trip.days[0]?.id ?? null);
@@ -337,32 +336,6 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
 
   useEffect(() => () => {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
-  }, []);
-
-  useEffect(() => {
-    lastScrollY.current = window.scrollY;
-    const onScroll = () => {
-      const currentY = window.scrollY;
-      const delta = currentY - lastScrollY.current;
-      const pageBottom = document.documentElement.scrollHeight - window.innerHeight - currentY;
-      lastScrollY.current = currentY;
-
-      if (currentY < 56 || pageBottom < 72 || delta < -7) {
-        setTabsHidden(false);
-      } else if (delta > 9 && currentY > 96) {
-        setTabsHidden(true);
-      }
-    };
-    const onFocusIn = (event: FocusEvent) => {
-      if (tabsList.current?.contains(event.target as Node)) setTabsHidden(false);
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("focusin", onFocusIn);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("focusin", onFocusIn);
-    };
   }, []);
 
   const selectedDay = trip.days.find((day) => day.id === requestedDayId) ?? trip.days[0] ?? null;
@@ -439,7 +412,6 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   function changeTab(value: string) {
     const nextTab = value as PlannerTab;
     if (nextTab === activeTab) return;
-    setTabsHidden(false);
     const scrolledToPanel = rememberTabScroll();
     pendingTabOffset.current = usesBottomTabs()
       ? tabScrollOffsets.current[nextTab] ?? (scrolledToPanel ? -12 : null)
@@ -930,7 +902,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
       </section>
 
       <Tabs ref={tabsRoot} value={activeTab} onValueChange={changeTab}>
-        <TabsList ref={tabsList} className="planner-tabs" data-scroll-hidden={tabsHidden || undefined} aria-label={translate(thai, "plannerClient", "tripSections")}>
+        <TabsList ref={tabsList} className="planner-tabs" aria-label={translate(thai, "plannerClient", "tripSections")}>
           {tabs.map(({ id, icon: Icon }) => (
             <TabsTrigger className="planner-tab" value={id} key={id}>
               <span className="planner-tab-icon"><Icon size={18} aria-hidden="true" /></span>
