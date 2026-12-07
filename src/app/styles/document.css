@@ -389,6 +389,10 @@
   .document-reading-content > :is(.document-day, .document-appendix) + :is(.document-day, .document-appendix) { margin-block-start: 8mm; }
   .document-stop { --document-marker-size: 7mm; --document-row-padding: 3mm; display: block; padding-inline-start: 10mm; }
   .document-stop > .document-marker { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+  .document-stop, .document-booking, .document-booking-group, .document-gallery {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
   .document-price-row, .document-resource-photo { break-inside: avoid; }
   .document-entry-heading, .document-booking-heading, .document-booking-group h4 { break-inside: avoid; break-after: avoid; }
   .document-action { min-height: 0; margin-block-start: 1.5mm; }
