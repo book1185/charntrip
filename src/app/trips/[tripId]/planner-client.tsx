@@ -65,7 +65,7 @@ const tabs = [
 
 type PlannerTab = (typeof tabs)[number]["id"];
 
-type AddItemChoice = { kind: "item" } | { kind: "drive" } | { kind: "booking"; bookingKind: "STAY" | "RENTAL" | "PASS" };
+type AddItemChoice = { kind: "item" } | { kind: "travel" } | { kind: "booking"; bookingKind: "STAY" | "RENTAL" | "PASS" };
 
 function ParticipantCount({ label, heading, people }: {
   label: string;
@@ -113,7 +113,7 @@ function AddPlannerItem({
     <DropdownMenuContent align="start" className="add-item-menu">
       {includePlace && <>
         <DropdownMenuItem onSelect={() => choose({ kind: "item" })}><MapPin aria-hidden="true" />{translate(thai, "plannerClient", "placeOrActivity")}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => choose({ kind: "drive" })}><CarFront aria-hidden="true" />{translate(thai, "plannerClient", "addDrive")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => choose({ kind: "travel" })}><Route aria-hidden="true" />{translate(thai, "plannerClient", "addTravel")}</DropdownMenuItem>
         <DropdownMenuSeparator />
       </>}
       <DropdownMenuItem onSelect={() => choose({ kind: "booking", bookingKind: "STAY" })}><BedDouble aria-hidden="true" />{translate(thai, "plannerClient", "stayBooking")}</DropdownMenuItem>
@@ -561,8 +561,8 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     });
   }
 
-  function driveEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string; dayOffset: number; timeZone: string | null }): EditorState {
-    // These are creation-time suggestions. Existing drive endpoints stay saved when a drive is reordered or moved.
+  function travelEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string; dayOffset: number; timeZone: string | null }): EditorState {
+    // Route endpoints are creation-time suggestions; the traveler chooses the mode in the editor.
     return {
       kind: "item",
       dayId,
@@ -570,9 +570,9 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
       driveArrivalTarget,
       draft: {
         dayId,
-        title: translate(thai, "plannerClient", "drive"),
+        title: "",
         category: "TRANSPORT",
-        transportMode: "CAR",
+        transportMode: "",
         origin,
         destination,
         attendanceMode: "FOLLOW_DAY",
@@ -580,9 +580,9 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     };
   }
 
-  function addDriveAfter(entry: TimelineEntry, entryIndex: number) {
+  function addTravelAfter(entry: TimelineEntry, entryIndex: number) {
     if (!selectedDay) return;
-    setEditor(driveEditor(
+    setEditor(travelEditor(
       selectedDay.id,
       arrivalLocationAfterEntry(entry, selectedDay),
       nextDriveDestinationAfter(entryIndex, selectedDay),
@@ -874,9 +874,9 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     className="add-stop-top"
     onChoose={(trigger, choice) => {
       if (choice.kind === "item") openEditor(trigger, { kind: "item", dayId: selectedDay.id });
-      else if (choice.kind === "drive") {
+      else if (choice.kind === "travel") {
         const previous = selectedDayEntries.at(-1);
-        openEditor(trigger, driveEditor(selectedDay.id, previous ? arrivalLocationAfterEntry(previous, selectedDay) : "", "", previous?.ref));
+        openEditor(trigger, travelEditor(selectedDay.id, previous ? arrivalLocationAfterEntry(previous, selectedDay) : "", "", previous?.ref));
       } else openEditor(trigger, { kind: "booking", bookingKind: choice.bookingKind });
     }}
   />;
@@ -1054,7 +1054,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                 : null;
               const editorItems = item ? [
                 { label: translate(thai, "plannerEditor", item.category === "TRANSPORT" && item.transportMode === "CAR" ? "editDrive" : "editStop"), icon: Pencil, action: () => editItemAtEntry(item, entryIndex, selectedDay) },
-                { label: translate(thai, "plannerClient", "addDriveAfter"), icon: CarFront, action: () => addDriveAfter(entry, entryIndex) },
+                { label: translate(thai, "plannerClient", "addTravelAfter"), icon: Route, action: () => addTravelAfter(entry, entryIndex) },
                 { label: translate(thai, "plannerClient", "addCost"), icon: Plus, action: () => setEditor({ kind: "money", itemId: item.id }) },
                 ...(trip.days.length > 1 ? [{
                   label: translate(thai, "plannerClient", "moveToDay"), icon: CalendarDays,
@@ -1068,7 +1068,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                 }) },
               ] : booking ? [
                 { label: translate(thai, "plannerClient", "editBooking"), icon: Pencil, action: () => setEditor({ kind: "booking", booking }) },
-                { label: translate(thai, "plannerClient", "addDriveAfter"), icon: CarFront, action: () => addDriveAfter(entry, entryIndex) },
+                { label: translate(thai, "plannerClient", "addTravelAfter"), icon: Route, action: () => addTravelAfter(entry, entryIndex) },
                 { label: translate(thai, "plannerClient", "addCost"), icon: Plus, action: () => setEditor({ kind: "money", bookingId: booking.id }) },
                 { label: translate(thai, "plannerClient", "moveBookingDates"), icon: CalendarDays, action: () => openMoveDialog(booking) },
               ] : [];

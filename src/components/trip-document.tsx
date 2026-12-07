@@ -6,7 +6,7 @@ import { TravelIllustration } from "@/components/travel-illustration";
 import { rentalEndpoints } from "@/lib/rental-booking";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
 import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
-import { firstPhotoUrl, isPhotoResourceUrl, resourceDisplayLabel } from "@/lib/resource-urls";
+import { isPhotoResourceUrl, resourceDisplayLabel } from "@/lib/resource-urls";
 import { TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
 import { stayRoomCostTitle } from "@/app/trips/[tripId]/planner-money";
 
@@ -63,13 +63,17 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
         ?? file.fileName.split(".").at(-1)?.toUpperCase()
         ?? "FILE",
     })),
-  ].flatMap(resource => {
+  ];
+  const seenUrls = new Set<string>();
+  const safeResources = resources.flatMap(resource => {
     const href = safeHref(resource.url);
-    return href ? [{ ...resource, href }] : [];
+    if (!href || seenUrls.has(href)) return [];
+    seenUrls.add(href);
+    return [{ ...resource, href }];
   });
-  const photos = resources.filter(resource => resource.photo);
-  const files = resources.filter(resource => !resource.photo);
-  if (!resources.length) return null;
+  const photos = safeResources.filter(resource => resource.photo);
+  const files = safeResources.filter(resource => !resource.photo);
+  if (!safeResources.length) return null;
 
   return (
     <div className="document-resources">
@@ -213,10 +217,7 @@ export function TripDocument({
                           const place = rentalPlaces
                             ? (day.date === booking.startDate ? rentalPlaces.pickup.location : day.date === booking.endDate ? rentalPlaces.dropoff.location : null)
                             : booking.location || booking.vendor;
-                          const bookingPhotoUrl = firstPhotoUrl(booking.imageUrl, booking.links)
-                            ?? booking.attachments.find(file => Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType))?.url
-                            ?? null;
-                          const stayCosts = booking.kind === "STAY" && day.date === booking.startDate
+                          const bookingCosts = (booking.kind === "STAY" || booking.kind === "RENTAL") && day.date === booking.startDate
                             ? trip.moneyEntries.filter(cost => cost.bookingId === booking.id)
                             : [];
                           const timing = bookingTiming(booking, day.date, thai);
@@ -230,9 +231,9 @@ export function TripDocument({
                                 {rentalPlaces && sameDay && rentalPlaces.dropoff !== rentalPlaces.pickup && rentalPlaces.dropoff.location && (
                                   <p className="document-route">{translate(thai, "tripDocument", "return")} · {rentalPlaces.dropoff.location}</p>
                                 )}
-                                <Resources imageUrl={bookingPhotoUrl}
+                                <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
                                   photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />
-                                {stayCosts.map(cost => {
+                                {bookingCosts.map(cost => {
                                   const room = booking.rooms?.find(({ costId }) => costId === cost.id);
                                   const roomTitle = room && cost.title === stayRoomCostTitle(booking.title, room.title) ? room.title : cost.title;
                                   return (
@@ -319,13 +320,28 @@ export function TripDocument({
                         <MapAction location={rentalPlaces.dropoff.location} url={rentalPlaces.dropoff.googleMapsUrl}
                           label={translate(thai, "tripDocument", "return")} />
                       </div> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
+                      {rentalPlaces && trip.moneyEntries.some(cost => cost.bookingId === booking.id) && <div className="document-rental-costs">
+                        <h4>{translate(locale, "tripDocument", "rentalCosts")}</h4>
+                        <ul role="list">{trip.moneyEntries.filter(cost => cost.bookingId === booking.id).map(cost => (
+                          <li key={cost.id}>
+                            <span>{cost.title}{cost.stage === "ESTIMATE" ? translate(thai, "tripDocument", "estimate") : ""}</span>
+                            <strong>{money(cost.amount, cost.currency)}</strong>
+                          </li>
+                        ))}</ul>
+                      </div>}
                       {booking.rooms && booking.rooms.length > 0 && <div className="document-rooms">
                         <h4>{translate(locale, "tripDocument", "rooms")}</h4>
                         <ul role="list">{booking.rooms.map((room) => {
                           const guests = room.travelerIds.flatMap((id) => travelersById.get(id) ?? []);
-                          const roomCost = room.costId
+                          const linkedRoomCost = room.costId
                             ? trip.moneyEntries.find(cost => cost.id === room.costId)
                             : null;
+                          // Older room-price entries may have the generated room title but no costId link.
+                          // Recover only an unambiguous exact match; never guess between duplicate room names.
+                          const matchingRoomCosts = trip.moneyEntries.filter(cost =>
+                            cost.bookingId === booking.id && cost.title === stayRoomCostTitle(booking.title, room.title),
+                          );
+                          const roomCost = linkedRoomCost ?? (matchingRoomCosts.length === 1 ? matchingRoomCosts[0] : null);
                           return <li key={room.id}>
                             <strong>{room.title}</strong>
                             <span>{dateRange(room.startDate ?? booking.startDate, room.endDate ?? booking.endDate)}</span>

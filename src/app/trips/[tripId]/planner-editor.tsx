@@ -439,7 +439,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const title = editor?.kind === "trip" ? translate(locale, "plannerEditor", "tripDetails")
       : isDay ? translate(locale, "plannerEditor", "editDay")
       : editor?.kind === "traveler" ? (editor.traveler ? translate(locale, "plannerEditor", "editTraveler") : translate(locale, "plannerEditor", "addTraveler"))
-        : editor?.kind === "item" ? (editor.copy ? translate(locale, "plannerEditor", "copyStop") : editor.item ? translate(locale, "plannerEditor", isDrivingStop ? "editDrive" : "editStop") : editor.draft?.transportMode === "CAR" ? translate(locale, "plannerClient", "addDrive") : translate(locale, "plannerEditor", "addAStop"))
+        : editor?.kind === "item" ? (editor.copy ? translate(locale, "plannerEditor", "copyStop") : editor.item ? translate(locale, "plannerEditor", isDrivingStop ? "editDrive" : "editStop") : editor.draft?.category === "TRANSPORT" ? translate(locale, "plannerClient", "addTravel") : translate(locale, "plannerEditor", "addAStop"))
           : editor?.kind === "booking" ? translate(locale, "plannerEditor", rental ? editor.booking ? "editRental" : "addRental" : editor.booking ? "editBooking" : "addBooking")
             : editor?.kind === "money" ? (editor.entry ? translate(locale, "plannerEditor", "editCost") : translate(locale, "plannerEditor", "addCost")) : translate(locale, "plannerEditor", "edit");
 
@@ -449,7 +449,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       const successKey = editor?.kind === "trip" ? "tripSaved"
         : editor?.kind === "day" ? "daySaved"
           : editor?.kind === "traveler" ? "travelerSaved"
-            : editor?.kind === "item" ? "stopSaved"
+          : editor?.kind === "item" ? (stopCategory === "TRANSPORT" ? "travelSaved" : "stopSaved")
               : editor?.kind === "booking" ? "bookingSaved" : "costSaved";
       toast({ kind: "success", message: translate(locale, "plannerEditor", successKey) });
       onSaved(dayId);
@@ -741,7 +741,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
         : editor?.kind === "item" ? (isDrivingStop ? <CarFront /> : <MapPin />)
           : editor?.kind === "booking" ? (bookingKind === "RENTAL" ? <CarFront /> : bookingKind === "PASS" ? <Ticket /> : <BedDouble />)
             : editor?.kind === "money" ? <Wallet /> : null;
-  const saveLabel = editor ? { trip: translate(locale, "plannerEditor", "saveTrip"), day: translate(locale, "plannerEditor", "saveDay"), traveler: editor.kind === "traveler" && editor.traveler ? translate(locale, "plannerEditor", "saveTraveler") : translate(locale, "plannerEditor", "addTraveler"), item: translate(locale, "plannerEditor", isDrivingStop ? "saveDrive" : "saveStop"), booking: translate(locale, "plannerEditor", "saveBooking"), money: translate(locale, "plannerEditor", "saveCost") }[editor.kind] : translate(locale, "plannerEditor", "save");
+  const saveLabel = editor ? { trip: translate(locale, "plannerEditor", "saveTrip"), day: translate(locale, "plannerEditor", "saveDay"), traveler: editor.kind === "traveler" && editor.traveler ? translate(locale, "plannerEditor", "saveTraveler") : translate(locale, "plannerEditor", "addTraveler"), item: translate(locale, "plannerEditor", isDrivingStop ? "saveDrive" : stopCategory === "TRANSPORT" ? "saveTravel" : "saveStop"), booking: translate(locale, "plannerEditor", "saveBooking"), money: translate(locale, "plannerEditor", "saveCost") }[editor.kind] : translate(locale, "plannerEditor", "save");
   return <>
       <Dialog open={active} onOpenChange={(open) => { if (!open && !pending && !uploadingFiles) onClose(); }}>
     <AppDialog title={title} description={dialogContext} icon={editorIcon} placement={isDay || isTraveler || editor?.kind === "money" ? "center" : "editor"}
@@ -803,7 +803,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
 
         {editor?.kind === "item" && <form id={formId} className="planner-form" onSubmit={submitItem}>
           {editor.copy && <p className="field-hint">{translate(locale === "th", "plannerEditor", "chooseADayForTheCopyPhotosFilesAndCostsStayWithTheOriginal")}</p>}
-          <Field label={translate(locale, "plannerEditor", isDrivingStop ? "driveTitle" : "stopTitle")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={stop?.title ?? ""} placeholder={isDrivingStop ? translate(locale, "plannerClient", "drive") : translate(locale, "plannerEditor", "fushimiInariShrine")} disabled={!canEdit} /></Field>
+          <Field label={translate(locale, "plannerEditor", isDrivingStop ? "driveTitle" : stopCategory === "TRANSPORT" ? "travelTitle" : "stopTitle")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={stop?.title ?? ""} placeholder={isDrivingStop ? translate(locale, "plannerClient", "drive") : stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "travelNameExample") : translate(locale, "plannerEditor", "fushimiInariShrine")} disabled={!canEdit} /></Field>
           {isDrivingStop && <datalist id={`${formId}-trip-places`}>{tripPlaces.map((place) => <option key={place} value={place} />)}</datalist>}
           {isDrivingStop ? <EditorSection title={translate(locale, "plannerEditor", "driveOptions")} icon={CarFront}>
             <div className="form-row">
