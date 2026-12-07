@@ -266,6 +266,9 @@
 .document-gallery[data-photo-count="2"] { grid-template-columns: repeat(2, minmax(0, 240px)); }
 .document-gallery[data-photo-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .document-resource-photo { display: block; min-width: 0; break-inside: avoid; border-radius: var(--radius-sm); }
+.document-photo-caption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); padding: 5px 2px 1px; color: var(--muted-foreground); font-size: 11px; line-height: 1.35; }
+.document-photo-caption > span { min-width: 0; overflow-wrap: anywhere; }
+.document-photo-caption > small { flex: none; color: var(--foreground); font-size: 10px; font-weight: 600; text-transform: uppercase; }
 .document-stop-photo {
   display: block;
   width: 100%;
@@ -277,6 +280,7 @@
 }
 .document-resource-links, .document-booking-maps { display: flex; flex-wrap: wrap; column-gap: var(--space-3); }
 .document-resource-links .document-action { color: var(--muted-foreground); }
+.document-resource-links .document-action small { flex: none; padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--foreground); font-size: 9px; font-weight: 650; letter-spacing: .025em; }
 .document-booking, .document-cost { padding-block: var(--space-4); }
 .document-booking + .document-booking, .document-cost + .document-cost { border-block-start: 1px solid var(--border); }
 .document-booking-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
@@ -288,6 +292,7 @@
 .document-rooms h4 { margin: 0; font-size: var(--type-meta); color: var(--muted-foreground); }
 .document-rooms ul { padding: 0; margin: 0; list-style: none; }
 .document-rooms li { display: flex; flex-wrap: wrap; column-gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); font-size: var(--type-meta); }
+.document-room-cost { margin-inline-start: auto; color: var(--foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .document-cost { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); }
 .document-cost > strong { font-size: 14px; max-width: 32vw; text-align: end; }
 .document-cost .document-resources { grid-column: 1 / -1; }

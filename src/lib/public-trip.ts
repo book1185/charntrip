@@ -8,7 +8,7 @@ export async function getPublicLink(token: string) {
 }
 
 // Only the public document's fields and resources leave the server.
-export function readerTrip(trip: TripRecord, options: { token?: string; includeCosts: boolean; includeAttachments: boolean; includeRoomAssignments?: boolean }): TripRecord {
+export function readerTrip(trip: TripRecord, options: { token?: string; includeCosts: boolean; includeAttachments: boolean; includeRoomAssignments?: boolean; includeRoomCosts?: boolean }): TripRecord {
   const resource = (url: string | null) => {
     if (!url || !options.token) return url;
     const prefix = `/api/trips/${encodeURIComponent(trip.id)}/`;
@@ -23,7 +23,11 @@ export function readerTrip(trip: TripRecord, options: { token?: string; includeC
     days: trip.days.map(day => ({ ...day, items: day.items.map(item => ({ ...item, imageUrl: resource(item.imageUrl), links: links(item.links), attachments: attachments(item.attachments) })) })),
     bookings: trip.bookings.filter(row => row.status === "ACTIVE").map(row => ({
       ...row,
-      rooms: options.includeRoomAssignments ? row.rooms?.map(room => ({ ...room, costId: null })) : undefined,
+      rooms: options.includeRoomAssignments
+        ? row.rooms?.map(room => ({ ...room }))
+        : options.includeRoomCosts
+          ? row.rooms?.map(room => ({ ...room, costId: options.includeCosts ? room.costId : null, travelerIds: [] }))
+          : undefined,
       imageUrl: resource(row.imageUrl),
       links: links(row.links),
       attachments: attachments(row.attachments),

@@ -1,5 +1,5 @@
 import { translate } from "@/lib/messages";
-import { BedDouble, CalendarDays, CarFront, Clock3, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound, Utensils, Wallet } from "lucide-react";
+import { BedDouble, CalendarDays, CarFront, Clock3, ExternalLink, Image as ImageIcon, MapPin, Paperclip, Route, Ticket, UsersRound, Utensils, Wallet } from "lucide-react";
 import type { AttachmentRecord, BookingRecord, LinkRecord, TripRecord } from "@/app/trips/[tripId]/types";
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
@@ -50,14 +50,18 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
   photoLabel?: string;
 }) {
   const resources = [
-    { key: "primary-photo", url: imageUrl, label: photoLabel, photo: true, file: false },
+    { key: "primary-photo", url: imageUrl, label: photoLabel, photo: true, file: false, imageAttachment: false, format: null },
     ...links.map(link => ({
       key: `link-${link.id}`, url: link.url, label: resourceDisplayLabel(link.label, link.url),
-      photo: isPhotoResourceUrl(link.label, link.url), file: false,
+      photo: isPhotoResourceUrl(link.label, link.url), file: false, imageAttachment: false, format: null,
     })),
     ...attachments.map(file => ({
       key: `file-${file.fileName}`, url: file.url, label: file.name,
-      photo: Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType), file: true,
+      photo: false, file: true,
+      imageAttachment: Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType),
+      format: TRIP_IMAGE_TYPES[file.contentType as keyof typeof TRIP_IMAGE_TYPES]?.toUpperCase()
+        ?? file.fileName.split(".").at(-1)?.toUpperCase()
+        ?? "FILE",
     })),
   ].flatMap(resource => {
     const href = safeHref(resource.url);
@@ -70,18 +74,20 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
   return (
     <div className="document-resources">
       {photos.length > 0 && <div className="document-gallery" data-photo-count={photos.length}>
-        {photos.map(({ key, href, label }) => (
+        {photos.map(({ key, href, label, file, format }) => (
           <a className="document-resource-photo" key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label || href}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="document-stop-photo" src={href} alt="" loading="lazy" />
+            {file && <span className="document-photo-caption"><span>{label}</span><small>{format}</small></span>}
           </a>
         ))}
       </div>}
       {files.length > 0 && <div className="document-resource-links">
-        {files.map(({ key, href, label, file }) => (
+        {files.map(({ key, href, label, file, imageAttachment, format }) => (
           <a className="inline-action-link document-action" key={key} href={href} target="_blank" rel="noopener noreferrer">
-            {file && <Paperclip size={14} aria-hidden="true" />}
+            {file && (imageAttachment ? <ImageIcon size={14} aria-hidden="true" /> : <Paperclip size={14} aria-hidden="true" />)}
             <span>{label}</span>
+            {file && <small className="document-file-format">{format}</small>}
             {!file && <ExternalLink className="document-action-end" size={13} aria-hidden="true" />}
           </a>
         ))}
@@ -317,10 +323,16 @@ export function TripDocument({
                         <h4>{translate(locale, "tripDocument", "rooms")}</h4>
                         <ul role="list">{booking.rooms.map((room) => {
                           const guests = room.travelerIds.flatMap((id) => travelersById.get(id) ?? []);
+                          const roomCost = room.costId
+                            ? trip.moneyEntries.find(cost => cost.id === room.costId)
+                            : null;
                           return <li key={room.id}>
                             <strong>{room.title}</strong>
                             <span>{dateRange(room.startDate ?? booking.startDate, room.endDate ?? booking.endDate)}</span>
-                            <span>{guests.join(", ") || translate(locale, "tripDocument", "noRoomGuests")}</span>
+                            {guests.length > 0
+                              ? <span>{guests.join(", ")}</span>
+                              : !shared && <span>{translate(locale, "tripDocument", "noRoomGuests")}</span>}
+                            {roomCost && <strong className="document-room-cost">{money(roomCost.amount, roomCost.currency)}</strong>}
                           </li>;
                         })}</ul>
                       </div>}
