@@ -400,7 +400,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   const driveTotalMinutes = dayDrives.reduce((total, item) => total + (item.driveDurationMinutes ?? 0), 0);
   const driveTotalDistance = dayDrives.reduce((total, item) => total + (item.driveDistanceKm ?? 0), 0);
   const driveTotalBuffer = dayDrives.reduce((total, item) => total + (item.driveBufferMinutes ?? 0), 0);
-  const hasDriveSummary = dayDrives.some((item) => item.driveDurationMinutes !== null || item.driveDistanceKm !== null);
+  const hasDriveSummary = dayDrives.some((item) => item.driveDurationMinutes !== null || item.driveDistanceKm !== null || item.driveBufferMinutes !== null);
   const filterId = trip.travelers.some(({ id }) => id === travelerFilter) ? travelerFilter : "all";
   const matchesTraveler = (entry: TimelineEntry) => {
     if (filterId === "all" || !selectedDay) return true;
@@ -473,31 +473,82 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     return () => cancelAnimationFrame(frame);
   }, [activeTab, selectedDayId, sourceTarget]);
 
-  function locationAtEntry(entry: TimelineEntry, side: "from" | "to") {
+  function arrivalLocationAfterEntry(entry: TimelineEntry, day: DayRecord) {
     if (entry.kind === "item") {
       if (entry.item.category === "TRANSPORT") {
-        return side === "from"
-          ? entry.item.destination || entry.item.location || entry.item.origin || ""
-          : entry.item.origin || entry.item.location || entry.item.destination || "";
+        return entry.item.destination || entry.item.location || "";
       }
       return entry.item.location ?? "";
     }
     const booking = entry.booking;
-    if (booking.kind === "RENTAL" && selectedDay?.date === booking.endDate) {
+    if (booking.kind === "RENTAL" && day.date === booking.endDate) {
       return booking.returnLocation || booking.location || "";
     }
+    if (booking.kind === "RENTAL" && day.date !== booking.startDate) return "";
     return booking.location ?? "";
   }
 
-  function driveArrivalTargetAfter(entryIndex: number, day: DayRecord) {
+  function departureLocationBeforeEntry(entry: TimelineEntry, day: DayRecord) {
+    if (entry.kind === "item") {
+      if (entry.item.category === "TRANSPORT") {
+        return entry.item.origin || entry.item.location || "";
+      }
+      return entry.item.location ?? "";
+    }
+    const booking = entry.booking;
+    if (booking.kind === "RENTAL" && day.date === booking.startDate) {
+      return booking.location ?? "";
+    }
+    if (booking.kind === "RENTAL" && day.date === booking.endDate) {
+      return booking.returnLocation || booking.location || "";
+    }
+    if (booking.kind === "RENTAL") return "";
+    return booking.location ?? "";
+  }
+
+  function dayOffsetFrom(day: DayRecord, date: string) {
+    const dayStart = Date.parse(`${day.date}T12:00:00Z`);
+    const targetStart = Date.parse(`${date}T12:00:00Z`);
+    return Number.isFinite(dayStart) && Number.isFinite(targetStart)
+      ? Math.round((targetStart - dayStart) / 86_400_000)
+      : 0;
+  }
+
+  function scheduledStartForEntry(entry: TimelineEntry, day: DayRecord) {
+    if (entry.kind === "item") {
+      const { item } = entry;
+      if (item.startTime) return { time: item.startTime, dayOffset: 0, timeZone: item.startTimeZone };
+      if (item.endTime) return { time: item.endTime, dayOffset: item.endDayOffset, timeZone: item.endTimeZone };
+      return null;
+    }
+    const booking = entry.booking;
+    if (day.date === booking.startDate) {
+      const time = booking.startTime ?? (booking.startDate === booking.endDate ? booking.endTime : null);
+      return time ? { time, dayOffset: 0, timeZone: null } : null;
+    }
+    if (day.date === booking.endDate && booking.endTime) {
+      return { time: booking.endTime, dayOffset: dayOffsetFrom(day, booking.endDate), timeZone: null };
+    }
+    return null;
+  }
+
+  function nextDriveDestinationAfter(entryIndex: number, day: DayRecord) {
     const next = selectedDayEntries.slice(entryIndex + 1)
-      .find((candidate) => matchesTraveler(candidate) && locationAtEntry(candidate, "to").trim());
-    if (!next) return undefined;
-    const time = next.kind === "item" ? next.item.startTime
-      : day.date === next.booking.startDate
-        ? next.booking.startTime ?? (next.booking.startDate === next.booking.endDate ? next.booking.endTime : null)
-        : day.date === next.booking.endDate ? next.booking.endTime : null;
-    return time ? { time, title: next.kind === "item" ? next.item.title : next.booking.title } : undefined;
+      .find((candidate) => matchesTraveler(candidate) && departureLocationBeforeEntry(candidate, day).trim());
+    return next ? departureLocationBeforeEntry(next, day) : "";
+  }
+
+  function driveArrivalTargetAfter(entryIndex: number, day: DayRecord) {
+    const next = selectedDayEntries.slice(entryIndex + 1).filter(matchesTraveler)
+      .map((entry) => ({ entry, schedule: scheduledStartForEntry(entry, day) }))
+      .find(({ schedule }) => schedule !== null);
+    if (!next?.schedule) return undefined;
+    return {
+      time: next.schedule.time,
+      dayOffset: next.schedule.dayOffset,
+      timeZone: next.schedule.timeZone,
+      title: next.entry.kind === "item" ? next.entry.item.title : next.entry.booking.title,
+    };
   }
 
   function editItemAtEntry(item: ItemRecord, entryIndex: number, day: DayRecord) {
@@ -510,19 +561,8 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     });
   }
 
-  function driveRouteNeedsReview(item: ItemRecord, entryIndex: number) {
-    const previousLocation = selectedDayEntries.slice(0, entryIndex).reverse()
-      .map((entry) => locationAtEntry(entry, "from").trim()).find(Boolean) ?? "";
-    const nextLocation = selectedDayEntries.slice(entryIndex + 1)
-      .map((entry) => locationAtEntry(entry, "to").trim()).find(Boolean) ?? "";
-    const normalize = (place: string) => place.trim().replace(/\s+/g, " ").toLocaleLowerCase(locale);
-    return Boolean(
-      (previousLocation && normalize(previousLocation) !== normalize(item.origin ?? ""))
-      || (nextLocation && normalize(nextLocation) !== normalize(item.destination ?? "")),
-    );
-  }
-
-  function driveEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string }): EditorState {
+  function driveEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string; dayOffset: number; timeZone: string | null }): EditorState {
+    // These are creation-time suggestions. Existing drive endpoints stay saved when a drive is reordered or moved.
     return {
       kind: "item",
       dayId,
@@ -542,12 +582,10 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
 
   function addDriveAfter(entry: TimelineEntry, entryIndex: number) {
     if (!selectedDay) return;
-    const next = selectedDayEntries.slice(entryIndex + 1)
-      .find((candidate) => matchesTraveler(candidate) && locationAtEntry(candidate, "to").trim());
     setEditor(driveEditor(
       selectedDay.id,
-      locationAtEntry(entry, "from"),
-      next ? locationAtEntry(next, "to") : "",
+      arrivalLocationAfterEntry(entry, selectedDay),
+      nextDriveDestinationAfter(entryIndex, selectedDay),
       entry.ref,
       driveArrivalTargetAfter(entryIndex, selectedDay),
     ));
@@ -802,23 +840,17 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     return booking.kind === "PASS" ? (translate(thai, "plannerClient", "validToday")) : (translate(thai, "plannerClient", "rentalInProgress"));
   }
 
-  function scheduledStartAtEntry(entry: TimelineEntry, day: DayRecord) {
-    if (entry.kind === "item") return entry.item.startTime ?? entry.item.endTime;
-    const booking = entry.booking;
-    if (day.date === booking.startDate) return booking.startTime ?? (booking.startDate === booking.endDate ? booking.endTime : null);
-    return day.date === booking.endDate ? booking.endTime : null;
-  }
-
   function driveConnectionWarning(item: ItemRecord, entryIndex: number, day: DayRecord) {
-    if (!item.startTime || !item.driveDurationMinutes) return null;
+    if (!item.startTime || item.driveDurationMinutes === null) return null;
     const next = selectedDayEntries.slice(entryIndex + 1).filter(matchesTraveler).flatMap((entry) => {
-      const time = scheduledStartAtEntry(entry, day);
-      return time ? [{ entry, time }] : [];
+      const schedule = scheduledStartForEntry(entry, day);
+      return schedule ? [{ entry, schedule }] : [];
     })[0];
     if (!next) return null;
+    if ((item.startTimeZone || next.schedule.timeZone) && item.startTimeZone !== next.schedule.timeZone) return null;
     const [departureHour, departureMinute] = item.startTime.split(":").map(Number);
-    const [nextHour, nextMinute] = next.time.split(":").map(Number);
-    const availableMinutes = nextHour * 60 + nextMinute - (departureHour * 60 + departureMinute);
+    const [nextHour, nextMinute] = next.schedule.time.split(":").map(Number);
+    const availableMinutes = next.schedule.dayOffset * 1440 + nextHour * 60 + nextMinute - (departureHour * 60 + departureMinute);
     const remainingMinutes = availableMinutes - item.driveDurationMinutes - (item.driveBufferMinutes ?? 0);
     if (remainingMinutes < 0) return { type: "late", minutes: Math.abs(remainingMinutes), title: next.entry.kind === "item" ? next.entry.item.title : next.entry.booking.title };
     if (remainingMinutes < 15) return { type: "tight", minutes: remainingMinutes, title: next.entry.kind === "item" ? next.entry.item.title : next.entry.booking.title };
@@ -844,7 +876,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
       if (choice.kind === "item") openEditor(trigger, { kind: "item", dayId: selectedDay.id });
       else if (choice.kind === "drive") {
         const previous = selectedDayEntries.at(-1);
-        openEditor(trigger, driveEditor(selectedDay.id, previous ? locationAtEntry(previous, "from") : "", "", previous?.ref));
+        openEditor(trigger, driveEditor(selectedDay.id, previous ? arrivalLocationAfterEntry(previous, selectedDay) : "", "", previous?.ref));
       } else openEditor(trigger, { kind: "booking", bookingKind: choice.bookingKind });
     }}
   />;
@@ -933,7 +965,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                 {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
                   <Select value={filterId} onValueChange={setTravelerFilter}>
                     <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
-                    <SelectContent>
+                    <SelectContent fitContent className="itinerary-traveler-options">
                       <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
                       {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
                     </SelectContent>
@@ -1058,9 +1090,8 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
               const googleMapsUrl = rentalPlaces ? rentalDayPlace?.googleMapsUrl : item?.googleMapsUrl ?? booking?.googleMapsUrl;
               const sameDayReturn = isBookingStart && isRentalReturn && !sharedRentalPlace;
               const isDrive = item?.category === "TRANSPORT" && item.transportMode === "CAR";
-              const driveDirectionsUrl = isDrive ? googleMapsDrivingDirectionsUrl(item.origin ?? "", item.destination ?? "") : null;
+              const driveDirectionsUrl = isDrive ? item.googleMapsUrl ?? googleMapsDrivingDirectionsUrl(item.origin ?? "", item.destination ?? "") : null;
               const connectionWarning = isDrive && item ? driveConnectionWarning(item, entryIndex, selectedDay) : null;
-              const driveRouteMismatch = isDrive && item ? driveRouteNeedsReview(item, entryIndex) : false;
               return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-has-time={time !== null} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
                 {time && <div className="timeline-time">{time}</div>}
                 <span className="timeline-marker" data-category={category} aria-hidden="true">
@@ -1089,21 +1120,17 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                   <div className="timeline-meta">
                     {!(booking?.kind === "STAY" && bookingEnd) && <span className="timeline-category" data-category={category}>{transportModeName || categoryLabel}</span>}
                     {bookingEnd && booking && <span className="booking-continuation-note"><CalendarDays size={14} aria-hidden="true" />{bookingEndLabel(booking.kind, thai)} <time dateTime={booking.endDate}>{bookingEnd}</time></span>}
-                    {(location || googleMapsUrl) && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{sameDayReturn && translate(thai, "plannerClient", "pickup")}<MapLink location={location ?? ""} googleMapsUrl={googleMapsUrl} locale={locale} /></p>}
+                    {!isDrive && (location || googleMapsUrl) && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{sameDayReturn && translate(thai, "plannerClient", "pickup")}<MapLink location={location ?? ""} googleMapsUrl={googleMapsUrl} locale={locale} /></p>}
                     {sameDayReturn && <p className="timeline-location"><MapPin size={14} aria-hidden="true" />{translate(thai, "plannerClient", "return")} <MapLink location={rentalPlaces.dropoff.location ?? ""} googleMapsUrl={rentalPlaces.dropoff.googleMapsUrl} locale={locale} /></p>}
                     {participantSummary && <ParticipantCount label={participantSummary} heading={isStay ? guestsHeading : travelersHeading} people={people} />}
                   </div>
-                  {item?.category === "TRANSPORT" && (item.origin || item.destination) ? <p className="timeline-location"><Route size={14} />{item.origin && <MapLink location={item.origin} locale={locale} />}{item.origin && item.destination && <ArrowRight size={13} aria-hidden="true" />}{item.destination && <MapLink location={item.destination} locale={locale} />}</p> : null}
+                  {item?.category === "TRANSPORT" && (item.origin || item.destination || item.originGoogleMapsUrl || item.destinationGoogleMapsUrl) ? <p className="timeline-location"><Route size={14} />{(item.origin || item.originGoogleMapsUrl) && <MapLink location={item.origin ?? ""} googleMapsUrl={item.originGoogleMapsUrl} locale={locale} />}{(item.origin || item.originGoogleMapsUrl) && (item.destination || item.destinationGoogleMapsUrl) && <ArrowRight size={13} aria-hidden="true" />}{(item.destination || item.destinationGoogleMapsUrl) && <MapLink location={item.destination ?? ""} googleMapsUrl={item.destinationGoogleMapsUrl} locale={locale} />}</p> : null}
                   {isDrive && item && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null || item.driveBufferMinutes !== null) && <div className="timeline-drive-details">
                     {item.driveDurationMinutes !== null && <span><Clock3 aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
                     {item.driveDistanceKm !== null && <span><Route aria-hidden="true" />{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.driveDistanceKm)} km</span>}
                     {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</small>}
                     {driveDirectionsUrl && <a href={driveDirectionsUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{translate(locale, "plannerClient", "openDrivingDirections")}</a>}
                   </div>}
-                  {driveRouteMismatch && item && <p className="drive-connection-warning drive-route-review" role="status"><Route aria-hidden="true" />
-                    <span>{translate(locale, "plannerClient", "driveRouteChangedReview")}</span>
-                    {canEdit && <Button type="button" variant="ghost" size="sm" onClick={() => editItemAtEntry(item, entryIndex, selectedDay)}>{translate(locale, "plannerClient", "reviewDrive")}</Button>}
-                  </p>}
                   {connectionWarning && <p className="drive-connection-warning" role="status"><Clock3 aria-hidden="true" />{connectionWarning.type === "late"
                     ? translate(locale, "plannerClient", "driveEstimateAfterNextStop", { minutes: connectionWarning.minutes, title: connectionWarning.title })
                     : translate(locale, "plannerClient", "driveTightConnection", { minutes: connectionWarning.minutes, title: connectionWarning.title })}</p>}

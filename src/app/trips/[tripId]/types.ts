@@ -34,6 +34,8 @@ export type ItemRecord = {
   googleMapsUrl: string | null;
   origin: string | null;
   destination: string | null;
+  originGoogleMapsUrl: string | null;
+  destinationGoogleMapsUrl: string | null;
   transportMode: string | null;
   transportModeOther: string | null;
   driveDurationMinutes: number | null;
@@ -155,6 +157,6 @@ export type EditorState =
   | { kind: "trip" }
   | { kind: "day"; dayId: string }
   | { kind: "traveler"; dayId?: string; traveler?: TravelerRecord }
-  | { kind: "item"; dayId: string; item?: ItemRecord; draft?: Partial<ItemRecord>; copy?: boolean; insertAfterRef?: string; driveArrivalTarget?: { time: string; title: string } }
+  | { kind: "item"; dayId: string; item?: ItemRecord; draft?: Partial<ItemRecord>; copy?: boolean; insertAfterRef?: string; driveArrivalTarget?: { time: string; title: string; dayOffset: number; timeZone: string | null } }
   | { kind: "booking"; booking?: BookingRecord; bookingKind?: "STAY" | "RENTAL" | "PASS" }
   | { kind: "money"; entry?: MoneyEntryRecord; dayId?: string; bookingId?: string; itemId?: string };

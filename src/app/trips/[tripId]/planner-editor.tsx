@@ -310,6 +310,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const [driveBufferMinutes, setDriveBufferMinutes] = useState("");
   const [stopOrigin, setStopOrigin] = useState("");
   const [stopDestination, setStopDestination] = useState("");
+  const [stopOriginGoogleMapsUrl, setStopOriginGoogleMapsUrl] = useState("");
+  const [stopDestinationGoogleMapsUrl, setStopDestinationGoogleMapsUrl] = useState("");
   const [stopStartTime, setStopStartTime] = useState("");
   const [stopEndTime, setStopEndTime] = useState("");
   const [splitMode, setSplitMode] = useState("EQUAL");
@@ -357,6 +359,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       setDriveBufferMinutes(initialStop?.driveBufferMinutes?.toString() ?? "");
       setStopOrigin(initialStop?.origin ?? "");
       setStopDestination(initialStop?.destination ?? "");
+      setStopOriginGoogleMapsUrl(initialStop?.originGoogleMapsUrl ?? "");
+      setStopDestinationGoogleMapsUrl(initialStop?.destinationGoogleMapsUrl ?? "");
       setStopStartTime(initialStop?.startTime ?? "");
       setStopEndTime(initialStop?.endTime ?? "");
     }
@@ -530,6 +534,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       googleMapsUrl: String(form.get("googleMapsUrl") ?? ""),
       origin: String(form.get("origin") ?? ""),
       destination: String(form.get("destination") ?? ""),
+      originGoogleMapsUrl: String(form.get("originGoogleMapsUrl") ?? ""),
+      destinationGoogleMapsUrl: String(form.get("destinationGoogleMapsUrl") ?? ""),
       transportMode,
       transportModeOther,
       driveDurationMinutes,
@@ -697,15 +703,19 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const driveBufferValue = driveBufferMinutes ? Number(driveBufferMinutes) : 0;
   const driveArrivalTarget = editor?.kind === "item" ? editor.driveArrivalTarget : undefined;
   const drivePlanTargetTime = stopEndTime || driveArrivalTarget?.time || "";
+  const drivePlanTargetDayOffset = stopEndTime ? (stop?.endDayOffset ?? 0) : (driveArrivalTarget?.dayOffset ?? 0);
   const driveBufferIsValid = !driveBufferMinutes || Number.isInteger(driveBufferValue);
   const suggestedDeparture = isDrivingStop && drivePlanTargetTime && driveDurationValue && Number.isInteger(driveDurationValue) && driveBufferIsValid
-    ? estimateDriveDeparture(drivePlanTargetTime, driveDurationValue, driveBufferValue)
+    ? (() => {
+        const estimate = estimateDriveDeparture(drivePlanTargetTime, driveDurationValue, driveBufferValue);
+        return estimate ? { ...estimate, dayOffset: estimate.dayOffset + drivePlanTargetDayOffset } : null;
+      })()
     : null;
   const estimatedArrival = isDrivingStop && stopStartTime && driveDurationValue && Number.isInteger(driveDurationValue)
     ? estimateDriveArrival(stopStartTime, driveDurationValue, Number.isInteger(driveBufferValue) ? driveBufferValue : 0)
     : null;
   const arrivalTimeGap = estimatedArrival && driveArrivalTarget && !stopEndTime
-    ? Number(driveArrivalTarget.time.slice(0, 2)) * 60 + Number(driveArrivalTarget.time.slice(3, 5))
+    ? driveArrivalTarget.dayOffset * 1440 + Number(driveArrivalTarget.time.slice(0, 2)) * 60 + Number(driveArrivalTarget.time.slice(3, 5))
       - estimatedArrival.dayOffset * 1440
       - Number(estimatedArrival.time.slice(0, 2)) * 60
       - Number(estimatedArrival.time.slice(3, 5))
@@ -818,10 +828,19 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
               </SelectGroup>)}
             </FieldSelect></Field>}
             {transportMode === "OTHER" && <Field label={translate(locale, "plannerEditor", "nameTheMode")}><FieldInput value={transportModeOther} onChange={(event) => setTransportModeOther(event.target.value)} maxLength={80} placeholder={translate(locale, "plannerEditor", "tukTukRickshawOrAnotherOption")} disabled={!canEdit} /></Field>}
-            <div className={`form-row${isDrivingStop ? " drive-route-fields" : ""}`}>
-              <Field label={translate(locale, "plannerEditor", "from")}><FieldInput name="origin" list={isDrivingStop ? `${formId}-trip-places` : undefined} maxLength={160} value={stopOrigin} onChange={(event) => setStopOrigin(event.target.value)} placeholder={translate(locale, "plannerEditor", "fushimiInariArea")} disabled={!canEdit} /></Field>
-              <Field label={translate(locale, "plannerEditor", "to")}><FieldInput name="destination" list={isDrivingStop ? `${formId}-trip-places` : undefined} maxLength={160} value={stopDestination} onChange={(event) => setStopDestination(event.target.value)} placeholder={translate(locale, "plannerEditor", "kyotoStation")} disabled={!canEdit} /></Field>
-            </div>
+            {isDrivingStop ? <div className="form-row drive-route-fields drive-route-endpoints">
+              <div className="drive-route-endpoint">
+                <Field label={translate(locale, "plannerEditor", "startPoint")}><FieldInput name="origin" list={`${formId}-trip-places`} maxLength={160} value={stopOrigin} onChange={(event) => setStopOrigin(event.target.value)} placeholder={translate(locale, "plannerEditor", "fushimiInariArea")} disabled={!canEdit} /></Field>
+                <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.originGoogleMapsUrl}><FieldInput name="originGoogleMapsUrl" type="url" maxLength={1000} value={stopOriginGoogleMapsUrl} onChange={(event) => setStopOriginGoogleMapsUrl(event.target.value)} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              </div>
+              <div className="drive-route-endpoint">
+                <Field label={translate(locale, "plannerEditor", "endPoint")}><FieldInput name="destination" list={`${formId}-trip-places`} maxLength={160} value={stopDestination} onChange={(event) => setStopDestination(event.target.value)} placeholder={translate(locale, "plannerEditor", "kyotoStation")} disabled={!canEdit} /></Field>
+                <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.destinationGoogleMapsUrl}><FieldInput name="destinationGoogleMapsUrl" type="url" maxLength={1000} value={stopDestinationGoogleMapsUrl} onChange={(event) => setStopDestinationGoogleMapsUrl(event.target.value)} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              </div>
+            </div> : <div className="form-row">
+              <Field label={translate(locale, "plannerEditor", "from")}><FieldInput name="origin" maxLength={160} value={stopOrigin} onChange={(event) => setStopOrigin(event.target.value)} placeholder={translate(locale, "plannerEditor", "fushimiInariArea")} disabled={!canEdit} /></Field>
+              <Field label={translate(locale, "plannerEditor", "to")}><FieldInput name="destination" maxLength={160} value={stopDestination} onChange={(event) => setStopDestination(event.target.value)} placeholder={translate(locale, "plannerEditor", "kyotoStation")} disabled={!canEdit} /></Field>
+            </div>}
             {isDrivingStop && <section className="drive-details" aria-labelledby={`${formId}-drive-details`}>
               <div className="drive-details-heading">
                 <CarFront aria-hidden="true" />
@@ -905,11 +924,16 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
                 {trip.travelers.length > 1 && <Button type="button" variant="ghost" className="stop-attendance-select-all" disabled={!canEdit} onClick={() => setStopTravelerIds(trip.travelers.map(({ id }) => id))}>{translate(locale, "plannerEditor", "selectAllTravelers")}</Button>}
               </div>}
             </EditorSection>
-            <EditorSection title={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationBooking") : translate(locale, "plannerEditor", "placeMap")} icon={MapPin}
+            <EditorSection title={isDrivingStop ? translate(locale, "plannerEditor", "driveRouteAndVehicle") : stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationBooking") : translate(locale, "plannerEditor", "placeMap")} icon={isDrivingStop ? CarFront : MapPin}
               open={Boolean(fieldErrors.googleMapsUrl || fieldErrors.transportBookingId) || undefined}
-              caption={editor.item?.location ?? undefined}>
-              <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationOrTerminal") : translate(locale, "plannerEditor", "location")}><FieldInput name="location" maxLength={160} defaultValue={editor.item?.location ?? ""} placeholder={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationDetails") : translate(locale, "plannerEditor", "addressOrMeetingPoint")} disabled={!canEdit} /></Field>
-              <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} defaultValue={editor.item?.googleMapsUrl ?? ""} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              caption={!isDrivingStop ? editor.item?.location ?? undefined : undefined}>
+              {isDrivingStop ? <>
+                <input type="hidden" name="location" value={editor.item?.location ?? ""} />
+                <Field label={translate(locale, "plannerEditor", "routeGoogleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} defaultValue={editor.item?.googleMapsUrl ?? ""} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              </> : <>
+                <Field label={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationOrTerminal") : translate(locale, "plannerEditor", "location")}><FieldInput name="location" maxLength={160} defaultValue={editor.item?.location ?? ""} placeholder={stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "stationDetails") : translate(locale, "plannerEditor", "addressOrMeetingPoint")} disabled={!canEdit} /></Field>
+                <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} defaultValue={editor.item?.googleMapsUrl ?? ""} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
+              </>}
               {stopCategory === "TRANSPORT" && <Field label={translate(locale, "plannerEditor", "useARentalOrPass")} error={fieldErrors.transportBookingId}>
                 <FieldSelect locale={locale} name="transportBookingId" defaultValue={editor.item?.transportBookingId ?? ""} emptyLabel={translate(locale, "plannerEditor", "noBookingLinked")} disabled={!canEdit}>
                   {trip.bookings.filter((booking) => booking.kind === "RENTAL" || booking.kind === "PASS").map((booking) => (

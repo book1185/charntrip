@@ -660,6 +660,7 @@
 .drive-details-heading h3 { margin: 0; font-size: 14px; font-weight: 640; }
 .drive-details-heading p { margin: 2px 0 0; color: var(--muted-foreground); font-size: 13px; font-weight: 450; line-height: 1.45; }
 .drive-details > .planner-field { margin: 0; }
+.drive-route-endpoint { display: grid; align-content: start; gap: var(--space-2); min-width: 0; }
 .drive-arrival-estimate { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--tone-river); font-size: 13px; font-weight: 620; }
 .drive-arrival-estimate svg { width: 16px; height: 16px; flex: none; }
 .drive-backplan { display: grid; gap: 8px; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--tone-river) 18%, var(--border)); }

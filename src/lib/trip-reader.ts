@@ -97,6 +97,8 @@ export async function loadPlannerTrip(where: Prisma.TripWhereInput) {
         googleMapsUrl: item.googleMapsUrl,
         origin: item.origin,
         destination: item.destination,
+        originGoogleMapsUrl: item.originGoogleMapsUrl,
+        destinationGoogleMapsUrl: item.destinationGoogleMapsUrl,
         transportMode: item.transportMode,
         transportModeOther: item.transportModeOther,
         driveDurationMinutes: item.driveDurationMinutes,

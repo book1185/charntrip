@@ -271,6 +271,8 @@ model ItineraryItem {
   googleMapsUrl      String?
   origin             String?
   destination        String?
+  originGoogleMapsUrl      String?
+  destinationGoogleMapsUrl String?
   transportMode      TransportMode?
   transportModeOther String?
   driveDurationMinutes Int?

@@ -429,7 +429,7 @@ function optionalNumber(value: unknown): number | null | false {
 async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: string, input: {
   id?: string; dayId: string; title: string; category: string; icon?: string; startTime?: string; endTime?: string;
   endDate?: string; startTimeZone?: string; endTimeZone?: string;
-  location?: string; googleMapsUrl?: string; origin?: string; destination?: string; transportMode?: string; transportModeOther?: string; notes?: string; imageUrl?: string; attachments?: string;
+  location?: string; googleMapsUrl?: string; origin?: string; destination?: string; originGoogleMapsUrl?: string; destinationGoogleMapsUrl?: string; transportMode?: string; transportModeOther?: string; notes?: string; imageUrl?: string; attachments?: string;
   attendanceMode?: string; travelerIds?: string[]; links?: string; transportBookingId?: string;
   driveDurationMinutes?: string | number; driveDistanceKm?: string | number; driveBufferMinutes?: string | number; insertAfterRef?: string;
 }): Promise<ActionResult & { id?: string }> {
@@ -497,6 +497,12 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
   const googleMapsUrlInput = cleanText(input.googleMapsUrl, 1000);
   const googleMapsUrl = googleMapsUrlInput ? normalizeGoogleMapsUrl(googleMapsUrlInput) : null;
   if (googleMapsUrlInput && !googleMapsUrl) return { ok: false, fieldErrors: { googleMapsUrl: "Enter a valid Google Maps link." } };
+  const originGoogleMapsUrlInput = isDrive ? cleanText(input.originGoogleMapsUrl, 1000) : "";
+  const originGoogleMapsUrl = originGoogleMapsUrlInput ? normalizeGoogleMapsUrl(originGoogleMapsUrlInput) : null;
+  if (originGoogleMapsUrlInput && !originGoogleMapsUrl) return { ok: false, fieldErrors: { originGoogleMapsUrl: "Enter a valid Google Maps link." } };
+  const destinationGoogleMapsUrlInput = isDrive ? cleanText(input.destinationGoogleMapsUrl, 1000) : "";
+  const destinationGoogleMapsUrl = destinationGoogleMapsUrlInput ? normalizeGoogleMapsUrl(destinationGoogleMapsUrlInput) : null;
+  if (destinationGoogleMapsUrlInput && !destinationGoogleMapsUrl) return { ok: false, fieldErrors: { destinationGoogleMapsUrl: "Enter a valid Google Maps link." } };
   const attendanceMode = input.attendanceMode === AttendanceMode.SELECTED ? AttendanceMode.SELECTED : AttendanceMode.FOLLOW_DAY;
   const travelerIds = attendanceMode === AttendanceMode.SELECTED ? await validTravelerIds(tripId, cleanIds(input.travelerIds), tx) : [];
   const max = await db.$queryRaw<Array<{ max: number | null }>>`SELECT GREATEST((SELECT MAX("position") FROM "ItineraryItem" WHERE "dayId" = ${input.dayId}), (SELECT MAX("position") FROM "BookingDay" WHERE "dayId" = ${input.dayId})) AS max`;
@@ -516,6 +522,8 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
     googleMapsUrl,
     origin: category === ItemCategory.TRANSPORT ? cleanText(input.origin, 160) || null : null,
     destination: category === ItemCategory.TRANSPORT ? cleanText(input.destination, 160) || null : null,
+    originGoogleMapsUrl,
+    destinationGoogleMapsUrl,
     transportMode,
     transportModeOther: transportMode === TransportMode.OTHER ? cleanText(input.transportModeOther, 80) || null : null,
     driveDurationMinutes: isDrive && typeof driveDurationInput === "number" ? driveDurationInput : null,
@@ -1370,7 +1378,7 @@ const planFields: Record<string, string[]> = {
   travelers: ["id", "name", "email"],
   days: ["date", "title", "route", "travelers", "order"],
   bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "returnLocation", "returnGoogleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip"],
-  stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "transportMode", "transportModeOther", "driveDurationMinutes", "driveDistanceKm", "driveBufferMinutes", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
+  stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "originGoogleMapsUrl", "destinationGoogleMapsUrl", "transportMode", "transportModeOther", "driveDurationMinutes", "driveDistanceKm", "driveBufferMinutes", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
   costs: ["id", "title", "amount", "perTraveler", "currency", "category", "stage", "scope", "splitMode", "followsAttendance", "travelers", "shares", "date", "stop", "booking", "paymentStatus", "payer", "payments", "attachments"],
   remove: ["costs", "stops", "bookings"],
 };
@@ -1555,6 +1563,7 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           startTimeZone: "startTimeZone" in row ? planText(row, "startTimeZone") : undefined,
           endTimeZone: "endTimeZone" in row ? planText(row, "endTimeZone") : undefined,
           origin: planText(row, "origin"), destination: planText(row, "destination"),
+          originGoogleMapsUrl: planText(row, "originGoogleMapsUrl"), destinationGoogleMapsUrl: planText(row, "destinationGoogleMapsUrl"),
           transportMode: row.transportMode == null ? undefined : planEnum(row, "transportMode", TransportMode, TransportMode.OTHER),
           transportModeOther: planText(row, "transportModeOther"),
           driveDurationMinutes: planOptionalNumber(row, "driveDurationMinutes"),
