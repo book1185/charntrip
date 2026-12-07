@@ -55,14 +55,17 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
       key: `link-${link.id}`, url: link.url, label: resourceDisplayLabel(link.label, link.url),
       photo: isPhotoResourceUrl(link.label, link.url), file: false, imageAttachment: false, format: null,
     })),
-    ...attachments.map(file => ({
-      key: `file-${file.fileName}`, url: file.url, label: file.name,
-      photo: false, file: true,
-      imageAttachment: Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType),
-      format: TRIP_IMAGE_TYPES[file.contentType as keyof typeof TRIP_IMAGE_TYPES]?.toUpperCase()
-        ?? file.fileName.split(".").at(-1)?.toUpperCase()
-        ?? "FILE",
-    })),
+    ...attachments.map(file => {
+      const imageAttachment = Object.hasOwn(TRIP_IMAGE_TYPES, file.contentType);
+      return {
+        key: `file-${file.fileName}`, url: file.url, label: file.name,
+        photo: imageAttachment, file: true,
+        imageAttachment,
+        format: TRIP_IMAGE_TYPES[file.contentType as keyof typeof TRIP_IMAGE_TYPES]?.toUpperCase()
+          ?? file.fileName.split(".").at(-1)?.toUpperCase()
+          ?? "FILE",
+      };
+    }),
   ];
   const seenUrls = new Set<string>();
   const safeResources = resources.flatMap(resource => {
@@ -280,23 +283,19 @@ export function TripDocument({
                                   <div className={`document-time${timing.isClockTime ? "" : " document-time--booking-label"}`}>{timing.label}</div>
                                 </div>
                                 <CostRows costs={visibleCosts} locale={locale} />
-                                {rentalPlaces ? (
-                                  <div className="document-booking-maps">
+                                {!rentalPlaces && booking.vendor && booking.vendor !== booking.location && <p className="document-route">{booking.vendor}</p>}
+                                <div className="document-booking-maps">
+                                  {rentalPlaces ? <>
                                     {endpoint && <MapAction location={endpoint.location} url={endpoint.googleMapsUrl} />}
                                     {sameDay && rentalPlaces.dropoff !== rentalPlaces.pickup && <MapAction location={rentalPlaces.dropoff.location}
                                       url={rentalPlaces.dropoff.googleMapsUrl} label={translate(locale, "tripDocument", "return")} />}
-                                  </div>
-                                ) : (
-                                  <>
-                                    {booking.vendor && booking.vendor !== booking.location && <p className="document-route">{booking.vendor}</p>}
-                                    <MapAction location={booking.location} url={booking.googleMapsUrl} />
-                                  </>
-                                )}
+                                  </> : <MapAction location={booking.location} url={booking.googleMapsUrl} />}
+                                  <a className="inline-action-link document-action" href={`#booking-${booking.id}`}>
+                                    <span>{translate(thai, "tripDocument", "viewBooking")}</span>
+                                  </a>
+                                </div>
                                 {showDetails && <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
                                   photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />}
-                                <a className="inline-action-link document-action document-booking-link" href={`#booking-${booking.id}`}>
-                                  <span>{translate(thai, "tripDocument", "viewBooking")}</span>
-                                </a>
                               </div>
                             </li>
                           );
@@ -388,7 +387,7 @@ export function TripDocument({
                           })}</ul>
                         </div>}
                         {otherCosts.length > 0 && <div className="document-booking-group">
-                          <h4>{translate(locale, "tripDocument", "costs")}</h4>
+                          <h4>{translate(locale, "tripDocument", booking.kind === "RENTAL" ? "rentalPrice" : "costs")}</h4>
                           <CostRows costs={otherCosts.map(cost => ({ cost }))} locale={locale} />
                         </div>}
                         {booking.notes && <p className="document-notes">{booking.notes}</p>}

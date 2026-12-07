@@ -897,6 +897,7 @@
       "dayIndex1": "Day {index1}",
       "bookings": "Bookings",
       "rooms": "Rooms",
+      "rentalPrice": "Rental price",
       "noRoomGuests": "No guests assigned",
       "costs": "Costs",
       "days": "days",

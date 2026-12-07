@@ -412,6 +412,26 @@
 .loading-document .loading-doc-row { --document-row-padding: var(--space-3); }
 .loading-document .loading-doc-marker { align-self: start; margin-block-start: var(--document-row-padding); }
 .loading-document .loading-doc-time { width: 86px; height: 13px; margin-block-end: var(--space-2); }
+.loading-document .loading-doc-entry-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.loading-document .loading-doc-entry-heading .loading-stop-title { width: min(64%, 340px); }
+.loading-document .loading-doc-price { display: flex; justify-content: space-between; gap: var(--space-3); margin-block-start: var(--space-2); }
+.loading-document .loading-doc-price > :first-child { width: min(52%, 240px); height: 14px; }
+.loading-document .loading-doc-price > :last-child { width: 90px; height: 14px; }
+.loading-document .loading-doc-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); max-width: 480px; margin-block-start: var(--space-3); }
+.loading-document .loading-doc-gallery > * { aspect-ratio: 3 / 2; border-radius: var(--radius-sm); }
+.loading-document .loading-doc-appendix { margin-block-start: clamp(36px, 6vw, 62px); }
+.loading-document .loading-doc-booking { padding-block: var(--space-4); }
+.loading-document .loading-doc-booking + .loading-doc-booking { border-block-start: 1px solid var(--border); }
+.loading-document .loading-doc-booking .document-booking-body { display: grid; gap: var(--space-2); }
+.loading-document .loading-doc-room { display: grid; grid-template-columns: minmax(0, 1fr) 82px; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
+.loading-document .loading-doc-room > :first-child { display: none; }
+.loading-document .loading-doc-room > div { display: grid; gap: var(--space-2); }
+.loading-document .loading-doc-room > div > :first-child { width: min(45%, 220px); height: 14px; }
+.loading-document .loading-doc-room > div > :last-child { width: min(68%, 300px); height: 12px; }
+.loading-document .loading-doc-room > :last-child { width: 82px; height: 14px; }
+.loading-document .loading-doc-cost-amount { display: grid; justify-items: end; gap: var(--space-2); }
+.loading-document .loading-doc-cost-amount > :first-child { width: 90px; height: 14px; }
+.loading-document .loading-doc-cost-amount > :last-child { width: 56px; height: 12px; }
 .loading-document .loading-stop-title { height: 19px; }
 .loading-document .loading-trip-meta { width: min(68%, 260px); height: 12px; margin-block-start: var(--space-2); }
 @media screen and (max-width: 639px) {
@@ -421,7 +441,10 @@
   .loading-document .document-reading-layout { padding: var(--space-5) var(--document-inset); }
   .loading-document .loading-doc-index { display: flex; }
   .loading-document .loading-doc-index .document-index-days { display: flex; overflow: hidden; }
-  .loading-document .loading-doc-index .document-index-days > * { flex: 0 0 48px; height: 44px; }
-  .loading-document .loading-doc-index .document-index-sections { display: flex; padding-inline-start: var(--space-2); border-inline-start: 1px solid var(--border); }
-  .loading-document .loading-doc-index .document-index-sections > * { width: 44px; height: 44px; }
+  .loading-document .loading-doc-index .document-index-days > * { flex: 0 0 70px; height: 44px; border-radius: var(--radius-sm); }
+  .loading-document .loading-doc-index .document-index-sections { display: flex; flex-wrap: wrap; }
+  .loading-document .loading-doc-index .document-index-sections > * { height: 44px; border-radius: var(--radius-sm); }
+  .loading-document .loading-doc-index .loading-doc-index-bookings { width: 104px; }
+  .loading-document .loading-doc-index .loading-doc-index-costs { width: 78px; }
+  .loading-document .loading-doc-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

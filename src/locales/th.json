@@ -894,6 +894,7 @@
       "dayIndex1": "วันที่ {index1}",
       "bookings": "การจอง",
       "rooms": "ห้องพัก",
+      "rentalPrice": "ราคารถเช่า",
       "noRoomGuests": "ยังไม่ได้เลือกผู้เข้าพัก",
       "costs": "ค่าใช้จ่าย",
       "days": "วัน",

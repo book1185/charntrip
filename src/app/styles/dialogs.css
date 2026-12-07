@@ -63,6 +63,7 @@
   width: min(500px, calc(100% - var(--page-left) - var(--page-right)));
   max-height: calc(var(--dialog-viewport-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   overflow: hidden;
+  overflow: clip;
   outline: none;
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -105,13 +106,13 @@
 .app-dialog-heading [data-slot="dialog-title"] { font-size: clamp(21px, 4vw, 25px); line-height: 1.2; font-weight: 630; letter-spacing: -.035em; overflow-wrap: anywhere; text-wrap: pretty; }
 .app-dialog-heading [data-slot="dialog-description"] { max-width: 60ch; margin-top: 6px; color: var(--muted-foreground); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
 .app-dialog[data-placement="editor"] .app-dialog-heading { padding-top: max(12px, env(safe-area-inset-top)); }
-.app-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 20px var(--dialog-gutter); scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
+.app-dialog-body { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 8px; padding: 20px var(--dialog-gutter); scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
 .app-dialog-body > :is(p, li) { max-width: 68ch; line-height: 1.55; overflow-wrap: anywhere; }
 .app-dialog-body > p + p { margin-top: 10px; }
 .app-dialog-body :is(.field-hint, .field-error) { overflow-wrap: anywhere; }
 .app-dialog-body :is(h2, h3) { text-wrap: pretty; }
 .app-dialog[data-placement="editor"] > .app-dialog-body { flex: 1 1 auto; }
-.app-dialog[data-placement="bottom"] .app-dialog-body { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.app-dialog[data-placement="bottom"]:not(:has(.app-dialog-footer)) .app-dialog-body { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .dialog-form { display: flex; flex-direction: column; min-height: 0; }
 .app-dialog-footer {
   position: relative;
@@ -372,12 +373,13 @@
   }
   .app-dialog[data-placement="editor"] { border: 0; border-radius: 0; }
   .app-dialog[data-placement="editor"] :is(.app-dialog-heading, .app-dialog-body, .app-dialog-footer),
-  .app-dialog[data-placement="bottom"] :is(.app-dialog-heading, .app-dialog-body),
+  .app-dialog[data-placement="bottom"] :is(.app-dialog-heading, .app-dialog-body, .app-dialog-footer),
   .app-dialog[data-placement="center"] :is(.app-dialog-heading, .app-dialog-body, .app-dialog-footer) {
     padding-left: max(var(--dialog-gutter), env(safe-area-inset-left));
     padding-right: max(var(--dialog-gutter), env(safe-area-inset-right));
   }
-  .app-dialog[data-placement="center"] .app-dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .app-dialog:is([data-placement="center"], [data-placement="bottom"]) .app-dialog-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .app-dialog[data-placement="center"]:not(:has(.app-dialog-footer)) .app-dialog-body { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .app-dialog-footer > button { flex: 1 1 auto; min-width: 0; min-height: var(--target); height: auto; padding: 8px 10px; white-space: normal; }
   .app-dialog[data-placement="center"].traveler-editor { width: 100%; }
   .traveler-contact-fields { grid-template-columns: minmax(0, 1fr); }
@@ -775,4 +777,8 @@
   .trip-share-member { grid-template-columns: 40px minmax(0, 1fr); gap: 8px 10px; }
   .trip-share-member-actions { grid-column: 2; grid-template-columns: minmax(0, 1fr) 40px; }
   .trip-share-owner-label { grid-column: 2; text-align: start; }
+}
+
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .app-dialog :is(input[data-slot="input"], textarea, [contenteditable="true"]) { font-size: 16px; }
 }
