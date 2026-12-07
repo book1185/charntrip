@@ -45,7 +45,10 @@ export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
   const [now, setNow] = useState(0);
   const [pending, setPending] = useState(false);
   const [expiry, setExpiry] = useState("7");
+  const [shareLocale, setShareLocale] = useState<"en" | "th">(thai ? "th" : "en");
   const [custom, setCustom] = useState("");
+  const [pdfCosts, setPdfCosts] = useState(true);
+  const [pdfAttachments, setPdfAttachments] = useState(true);
   const [costs, setCosts] = useState(false);
   const [attachments, setAttachments] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -108,10 +111,10 @@ export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
       toast({ kind: "error", message: translate(thai, "tripExport", "selectAndCopyTheLinkAbove") });
     }
   }
-  const sharePath = link ? `/share/${link.token}` : "";
+  const sharePath = link ? `/share/${link.token}?lang=${shareLocale}` : "";
   const shareUrl = link && typeof window !== "undefined" ? `${window.location.origin}${sharePath}` : "";
   const expired = link?.expiresAt && new Date(link.expiresAt).getTime() <= now;
-  const exportUrl = `/trips/${tripId}/export?costs=${costs ? "1" : "0"}&attachments=${attachments ? "1" : "0"}`;
+  const exportUrl = `/trips/${tripId}/export?costs=${pdfCosts ? "1" : "0"}&attachments=${pdfAttachments ? "1" : "0"}`;
   const triggerLabel = canShare ? (translate(thai, "tripExport", "sharePdf")) : (translate(thai, "tripExport", "exportPdf"));
   const included = [
     thai ? "แผนเที่ยว" : "Itinerary",
@@ -139,17 +142,14 @@ export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
     <Dialog open={open} onOpenChange={value => { if (!pending) setOpen(value); }}>
       <AppDialog title={translate(thai, "tripExport", "shareExport")} icon={<Share2 />} closeLabel={translate(thai, "tripExport", "close")} closeDisabled={pending} className="trip-export-dialog">
         <div className="app-dialog-body export-dialog-body">
-          <section className="export-pdf-section"><div className="export-section-heading"><FileDown /><div><h3>{translate(thai, "tripExport", "aTravelReadyPdf")}</h3><p>{translate(thai, "tripExport", "cleanPagesWithClickableMapsWebLinksAndAttachments")}</p></div></div>
-
-            <Button variant="outline" asChild><a href={exportUrl} target="_blank" rel="noopener noreferrer"><FileDown />{translate(thai, "tripExport", "previewSavePdf")}<ExternalLink size={14} /></a></Button>
-            <p className="export-hint">{translate(thai, "tripExport", "choosePaperSizeAndPagesInThePrintDialog")}</p>
-          </section>
-          <details className="task-options">
-            <summary><span>{thai ? "ข้อมูลที่จะแชร์" : "What to include"}<small className="task-options-caption">{included}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-            <div className="task-options-body">
-            <div className="export-options"><label><Checkbox checked={costs} onCheckedChange={value => setCosts(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeCosts")}</label><label><Checkbox checked={attachments} onCheckedChange={value => setAttachments(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeAttachments")}</label></div>
+          <section className="export-pdf-section" aria-labelledby="export-pdf-heading">
+            <div className="export-section-heading"><FileDown aria-hidden="true" /><h3 id="export-pdf-heading">{translate(thai, "tripExport", "pdfHeading")}</h3></div>
+            <div className="export-options">
+              <label><Checkbox checked={pdfCosts} onCheckedChange={value => setPdfCosts(value === true)} />{translate(thai, "tripExport", "includeCosts")}</label>
+              <label><Checkbox checked={pdfAttachments} onCheckedChange={value => setPdfAttachments(value === true)} />{translate(thai, "tripExport", "includeAttachments")}</label>
             </div>
-          </details>
+            <Button variant="outline" asChild><a href={exportUrl} target="_blank" rel="noopener noreferrer"><FileDown />{translate(thai, "tripExport", "previewSavePdf")}<ExternalLink size={14} /></a></Button>
+          </section>
           {canShare && sharing && <details className="task-options export-access-options">
             <summary>
               <span>{translate(thai, "workspaceTrips", "peopleWithAccess")}<small className="task-options-caption">{translate(thai, "workspaceTrips", "shareTripDescription")}</small></span>
@@ -161,7 +161,15 @@ export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
           </details>}
           {canShare && <section className="export-link-section"><div className="export-section-heading"><Link2 /><div><h3>{translate(thai, "tripExport", "aLinkToYourItinerary")}</h3><p>{translate(thai, "tripExport", "anyoneWithTheLinkCanViewSavedChangesAppearAutomatically")}</p></div></div>
             {loading ? <TripShareSettingsSkeleton label={translate(thai, "tripExport", "loadingSettings")} /> : loadFailed ? <Button variant="outline" onClick={() => { setLoadFailed(false); setLoading(true); setLoadAttempt(current => current + 1); }}>{translate(thai, "tripExport", "retryLoadingSettings")}</Button> : <>
-              <p className="export-hint">{translate(thai, "tripExport", "usesTheCostAndAttachmentOptionsAboveEmailsAndPaymentDetailsStayPrivate")}</p>
+              <details className="task-options">
+                <summary><span>{translate(thai, "tripExport", "linkContents")}<small className="task-options-caption">{included}</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-options-body">
+                  <div className="export-options">
+                    <label><Checkbox checked={costs} onCheckedChange={value => setCosts(value === true)} disabled={pending} />{translate(thai, "tripExport", "includeCosts")}</label>
+                    <label><Checkbox checked={attachments} onCheckedChange={value => setAttachments(value === true)} disabled={pending} />{translate(thai, "tripExport", "includeAttachments")}</label>
+                  </div>
+                </div>
+              </details>
               <details className="task-options">
                 <summary><span>{translate(thai, "tripExport", "linkExpires")}{expiry === "7" && <small className="task-options-caption">{translate(thai, "tripExport", "in7Days")}</small>}</span><ChevronDown size={16} aria-hidden="true" /></summary>
                 <div className="task-options-body">
@@ -169,6 +177,7 @@ export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
                   {expiry === "custom" && <label className="export-custom-expiry">{translate(thai, "tripExport", "dateTimeOnYourDevice")}<Input type="datetime-local" value={custom} onChange={event => setCustom(event.target.value)} disabled={pending} /></label>}
                 </div>
               </details>
+              <div className="export-expiry-field"><label htmlFor="share-language">{translate(thai, "tripExport", "linkLanguage")}</label><Select value={shareLocale} onValueChange={(value) => setShareLocale(value as "en" | "th")} disabled={pending}><SelectTrigger id="share-language"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="en">{translate(thai, "tripExport", "english")}</SelectItem><SelectItem value="th">{translate(thai, "tripExport", "thai")}</SelectItem></SelectContent></Select></div>
               {link && <div className="export-share-result"><div className="export-share-state">{expired ? (translate(thai, "tripExport", "linkExpired")) : (translate(thai, "tripExport", "linkIsAvailable"))}</div><div className="export-copy-row"><Input value={shareUrl} readOnly aria-label={translate(thai, "tripExport", "shareLink")} onFocus={event => event.currentTarget.select()} /><Button variant="outline" size="icon" disabled={Boolean(expired)} aria-label={translate(thai, "tripExport", "copyLink")} onClick={copyShareLink}>{copied ? <Check /> : <Copy />}</Button><Button variant="ghost" size="icon" asChild><a href={sharePath} target="_blank" rel="noopener noreferrer" aria-label={translate(thai, "tripExport", "openSharedItinerary")}><ExternalLink /></a></Button></div><p className="export-hint">{link.expiresAt ? `${translate(thai, "tripExport", "availableUntil")} ${new Date(link.expiresAt).toLocaleString(dateLocale)}` : (translate(thai, "tripExport", "noExpiry"))}</p></div>}
             </>}
           </section>}

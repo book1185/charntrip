@@ -132,10 +132,14 @@ link expires or is disabled. Apply migration
 
 Use **Import JSON** in the trip library to start a trip, or **Edit JSON** in a trip to download a version 1 plan and apply changes. The editor includes a starter and field guidance.
 
+Pasting or opening a plan can repair Markdown code blocks, trailing commas, comments, single quotes, and unquoted keys. The editor shows the repaired JSON before saving. It also converts common field aliases such as `travelerIds` and room `guests`, and wraps a single traveler reference in a list. A missing or ambiguous traveler still needs a valid reference.
+
 - Keep existing record IDs when updating. Use an alias like `new:car` to reference a new record in another part of the same import.
-- A day accepts `"travelers": "all"` or a list of IDs. A stop with `"travelers": null` follows its day. Day `order` entries use `stop:<id>` and `booking:<id>`. When changing a stop's day or booking's range, update the affected order lists as well.
+- List travelers as names or `{ "id": "new:maya", "name": "Maya", "email": "maya@example.com" }` records. You can use `people` or `users` as the roster field when pasting a generated plan. Manage account access under **Share trip**.
+- Refer to travelers by ID, unique name, or unique email, including for a cost's shares and payers. Traveler lists also accept `"all"`. A stop with `"travelers": null` follows its day. Day `order` entries use `stop:<id>` and `booking:<id>`. When changing a stop's day or booking's range, update the affected order lists as well.
+- A stay can include `rooms`, each with a `title`, `travelers`, optional `startDate` and `endDate`, and an optional `cost` ID from that stay's costs. Exports include room guests and cost links.
 - Stops can include `googleMapsUrl` for a direct map link, `endDate` (local calendar date), `startTimeZone` and `endTimeZone` (IANA identifiers such as `Asia/Tokyo`). `null` clears a time zone or resets the end to the start day. `trip.currency` sets the default for new costs with no currency.
-- Costs use `amount`, `perTraveler` with selected traveler IDs, or `shares` keyed by traveler ID. Leave date and other context fields out for a trip-wide cost.
+- Costs use `amount`, `perTraveler` with selected travelers, or `shares` keyed by a traveler reference. Leave date and other context fields out for a trip-wide cost.
 - Supply the full record for each change. Omitted records stay as they are. Use the `remove` lists for deliberate deletions. The import saves in one transaction, with validation errors reported before any changes are committed.
 
 ### Planner data

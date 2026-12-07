@@ -16,7 +16,7 @@ export default async function ExportTrip({ params, searchParams }: { params: Pro
   const loaded = await loadPlannerTrip({ id: tripId, OR: [{ ownerId: user.id }, { shares: { some: { userId: user.id } } }] });
   if (!loaded) notFound();
   const link = await getPrismaClient().tripPublicLink.findFirst({ where: { tripId, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } });
-  const includeCosts = options.costs === "1";
+  const includeCosts = options.costs === undefined || options.costs === "1";
   const includeAttachments = options.attachments !== "0";
   // Use public asset links only when the owner enabled the matching visibility.
   const useLink = link && (!includeAttachments || link.includeAttachments) && (!includeCosts || link.includeCosts);

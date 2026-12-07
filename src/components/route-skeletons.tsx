@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { translate } from "@/lib/messages";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BrandLockup } from "@/components/brand";
+import { Brand, BrandLockup } from "@/components/brand";
 import { getLocale, type Locale } from "@/lib/locale";
 
 function HeaderSkeleton({ page }: { page: "home" | "auth" | "trip" }) {
@@ -123,10 +123,13 @@ export function TripPlannerContentSkeleton() {
   </main>;
 }
 
-export function DocumentSkeleton() {
-  return <main className="trip-document-page route-loading loading-document" aria-busy="true">
+export function DocumentSkeleton({ shared = false }: { shared?: boolean }) {
+  return <main className={`trip-document-page route-loading loading-document${shared ? " loading-document--shared" : ""}`} aria-busy="true">
     <LoadingStatus />
-    <div className="document-toolbar"><BrandLockup /><Skeleton className="loading-doc-title" /><Skeleton className="loading-doc-action" /></div>
+    <div className="document-toolbar">
+      {shared ? <Brand label="Charntrip" /> : <div className="document-toolbar-heading"><Skeleton className="loading-doc-back" /><Skeleton className="loading-doc-title" /></div>}
+      <div className="document-toolbar-actions"><Skeleton className="loading-doc-save" /><Skeleton className="loading-doc-options" /></div>
+    </div>
     <article className="trip-document">
       <header className="document-cover document-cover--photo">
         <div className="document-cover-copy">

@@ -1,7 +1,7 @@
 "use client";
 
 import { translate } from "@/lib/messages";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent } from "react";
 import { Braces, CircleHelp, Download, FolderOpen, MessageSquareText } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { AppDialog } from "@/components/ui/app-dialog";
@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, OverflowMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AiPlanner } from "./ai-planner";
 import { applyTripJson } from "./actions";
-import { exportTripPlan } from "./plan-json";
+import { exportTripPlan, MAX_TRIP_PLAN_CHARS, prepareTripPlan } from "./plan-json";
 import { localizeUserMessage } from "@/lib/localize-message";
 import { useToast } from "@/components/ui/toast";
 import type { TripRecord } from "./types";
@@ -34,14 +34,32 @@ function renderInlineCode(text: string) {
     : part);
 }
 
+function repairedText(source: string) {
+  if (source.length > MAX_TRIP_PLAN_CHARS) return undefined;
+  try {
+    return prepareTripPlan(source).repairedSource;
+  } catch {
+    return undefined;
+  }
+}
+
 export function TripLibraryOptions({ label, optionsLabel, locale }: { label: string; optionsLabel: string; locale: string }) {
   const [open, setOpen] = useState<"json" | "ai" | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const nextEditor = useRef<typeof open>(null);
   return <>
     <DropdownMenu>
-      <OverflowMenuTrigger label={optionsLabel} className="trip-library-overflow-trigger" />
-      <DropdownMenuContent aria-label={optionsLabel}>
-        <DropdownMenuItem onSelect={() => setOpen("ai")}><MessageSquareText aria-hidden="true" />{translate(locale, "aiPlanner", "planWithAi")}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setOpen("json")}><Braces aria-hidden="true" />{label}</DropdownMenuItem>
+      <OverflowMenuTrigger ref={trigger} label={optionsLabel} className="trip-library-overflow-trigger" />
+      <DropdownMenuContent aria-label={optionsLabel} onCloseAutoFocus={(event) => {
+        const editor = nextEditor.current;
+        nextEditor.current = null;
+        if (!editor) return;
+        event.preventDefault();
+        trigger.current?.focus({ preventScroll: true });
+        setOpen(editor);
+      }}>
+        <DropdownMenuItem onSelect={() => { nextEditor.current = "ai"; }}><MessageSquareText aria-hidden="true" />{translate(locale, "aiPlanner", "planWithAi")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => { nextEditor.current = "json"; }}><Braces aria-hidden="true" />{label}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
     {open === "json" && <PlanJsonEditor trip={null} locale={locale} onClose={() => setOpen(null)} />}
@@ -57,29 +75,58 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
   const [pending, setPending] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [message, setMessage] = useState("");
+  const [repaired, setRepaired] = useState(false);
   const toast = useToast();
   const thai = locale === "th";
+
+  function changeSource(value: string, wasRepaired = false) {
+    setSource(value);
+    setConfirmRemoval(false);
+    setMessage("");
+    setRepaired(wasRepaired);
+  }
+
+  function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const clipboardText = event.clipboardData.getData("text/plain");
+    if (!clipboardText) return;
+    const { value, selectionStart, selectionEnd } = event.currentTarget;
+    const fixed = repairedText(value.slice(0, selectionStart) + clipboardText + value.slice(selectionEnd));
+    if (fixed === undefined) return;
+    event.preventDefault();
+    changeSource(fixed, true);
+  }
 
   async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || readingFile) return;
-    if (!confirmRemoval) {
-      try {
-        const remove = JSON.parse(source)?.remove;
-        if (["costs", "stops", "bookings"].some((key) => Array.isArray(remove?.[key]) && remove[key].length > 0)) {
-          setConfirmRemoval(true);
-          return;
-        }
-      } catch {
-        // The server reports syntax errors in the same format as other import errors.
+    const fallback = translate(locale, "planJsonEditor", "checkThePlanAndTryAgain");
+    setMessage("");
+    if (source.length > MAX_TRIP_PLAN_CHARS) {
+      setMessage(localizeUserMessage("Use JSON under 450,000 characters.", locale) ?? fallback);
+      return;
+    }
+    try {
+      const { plan, repairedSource } = prepareTripPlan(source);
+      if (repairedSource !== undefined) {
+        changeSource(repairedSource, true);
+        return;
       }
+      const remove = (plan as { remove?: Record<string, unknown> } | null)?.remove;
+      if (!confirmRemoval && ["costs", "stops", "bookings"].some((key) => Array.isArray(remove?.[key]) && remove[key].length > 0)) {
+        setConfirmRemoval(true);
+        return;
+      }
+    } catch {
+      setMessage(localizeUserMessage("Check the JSON syntax and try again.", locale) ?? fallback);
+      return;
     }
     setPending(true);
-    setMessage("");
     try {
       const result = await applyTripJson(trip?.id ?? null, source);
       if (!result.ok) {
-        toast({ kind: "error", message: localizeUserMessage(result.error, locale, translate(thai, "planJsonEditor", "checkThePlanAndTryAgain")) ?? translate(thai, "planJsonEditor", "checkThePlanAndTryAgain") });
+        const [, path, detail] = result.error?.match(/^((?:[a-z]+\[\d+\]\.)*[a-z]+\[\d+\]): ([\s\S]*)$/) ?? [];
+        const issue = localizeUserMessage(detail ?? result.error, locale, fallback) ?? fallback;
+        setMessage(path ? `${path}: ${issue}` : issue);
         return;
       }
       toast({ kind: "success", message: translate(locale, "planJsonEditor", trip ? "planUpdated" : "tripImported") });
@@ -114,12 +161,12 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
     setMessage("");
     try {
       const contents = await file.text();
-      if (contents.length > 450_000) {
+      if (contents.length > MAX_TRIP_PLAN_CHARS) {
         setMessage(translate(thai, "planJsonEditor", "chooseAJsonFileUnder450000Characters"));
         return;
       }
-      setSource(contents);
-      setConfirmRemoval(false);
+      const fixed = repairedText(contents);
+      changeSource(fixed ?? contents, fixed !== undefined);
     } catch {
       setMessage(translate(thai, "planJsonEditor", "couldNotReadThatFile"));
     } finally {
@@ -147,7 +194,9 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
                 <h3>{translate(thai, "planJsonEditor", "jsonFormat")}</h3>
                 <ul>
                   <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpSavedIds"))}</li>
+                  <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpTravelerReferences"))}</li>
                   <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpDayTravelers"))}</li>
+                  <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpRoomTravelers"))}</li>
                   <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpDayOrder"))}</li>
                   <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpOvernightStops"))}</li>
                   <li>{renderInlineCode(translate(locale, "planJsonEditor", "helpMapUrls"))}</li>
@@ -158,15 +207,12 @@ export function PlanJsonEditor({ trip, onClose, locale }: { trip: TripRecord | n
               </PopoverContent>
             </Popover>
           </div>
-          <textarea className="plan-json-input" aria-label={translate(thai, "planJsonEditor", "tripPlanJson")} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
-            value={source} onChange={(event) => {
-              setSource(event.target.value);
-              setConfirmRemoval(false);
-              setMessage("");
-            }} disabled={pending || readingFile} required />
-          {(confirmRemoval || message) && <div className="plan-json-feedback">
+          <textarea className="plan-json-input" aria-label={translate(thai, "planJsonEditor", "tripPlanJson")} aria-describedby={message ? "trip-plan-json-error" : repaired ? "trip-plan-json-repair" : undefined} spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off"
+            value={source} onChange={(event) => changeSource(event.target.value)} onPaste={paste} disabled={pending || readingFile} required />
+          {(confirmRemoval || message || repaired) && <div className="plan-json-feedback">
+            {repaired && <p id="trip-plan-json-repair" className="text-muted-foreground" role="status">{translate(locale, "planJsonEditor", "reviewRepairedJson")}</p>}
             {confirmRemoval && <p role="alert">{renderInlineCode(translate(locale, "planJsonEditor", "confirmRemoval"))}</p>}
-            {message && <p role="alert">{message}</p>}
+            {message && <p id="trip-plan-json-error" role="alert">{message}</p>}
           </div>}
         </form>
         <div className="app-dialog-footer plan-json-footer">

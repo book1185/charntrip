@@ -1032,7 +1032,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
             </EditorSection>}
             <EditorSection title={translate(locale, "plannerEditor", rental ? "rentalProviderAndDays" : "placeProvider")} icon={rental ? CarFront : MapPin}
               open={Boolean(rental ? fieldErrors.billableDays : fieldErrors.googleMapsUrl) || undefined}>
-              {!rental && <div className="form-row">
+              {!rental && <div className="form-row booking-place-row">
                 <Field label={translate(locale, "plannerEditor", "location")}><FieldInput name="location" maxLength={160} value={bookingLocation} onChange={(event) => setBookingLocation(event.target.value)} placeholder={translate(locale, "plannerEditor", "placeNameOrAddress")} disabled={!canEdit} /></Field>
                 <Field label={translate(locale, "plannerEditor", "googleMapsLinkOptional")} error={fieldErrors.googleMapsUrl}><FieldInput name="googleMapsUrl" type="url" maxLength={1000} value={pickupMapsUrl} onChange={(event) => setPickupMapsUrl(event.target.value)} placeholder={translate(locale, "plannerEditor", "pasteAGoogleMapsLink")} disabled={!canEdit} /></Field>
               </div>}

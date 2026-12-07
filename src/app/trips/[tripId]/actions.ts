@@ -27,6 +27,7 @@ import { normalizeGoogleMapsUrl } from "@/lib/google-maps";
 import { dateKey, dateRangeKeys as getDateKeys, dayOffset, itineraryDateKeys, MAX_TRIP_DAYS as MAX_DAYS, parseDateKey as dateFromKey, shiftDate } from "@/lib/trip-dates";
 import { validateStopTiming, validTimeZone } from "@/lib/stop-timing";
 import { stayRoomCostTitle } from "./planner-money";
+import { MAX_TRIP_PLAN_CHARS, readTripPlan } from "./plan-json";
 import type { ActionResult } from "./types";
 import { getEditableTrip } from "@/lib/trip-access";
 import { isPhotoResourceUrl, MAX_PHOTO_URLS } from "@/lib/resource-urls";
@@ -445,7 +446,7 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
   const category = Object.values(ItemCategory).includes(input.category as ItemCategory) ? input.category as ItemCategory : ItemCategory.ACTIVITY;
   const existing = input.id ? await db.itineraryItem.findFirst({
     where: { id: input.id, tripId },
-    select: { id: true, dayId: true, endDayOffset: true, startTimeZone: true, endTimeZone: true, icon: true },
+    select: { id: true, dayId: true, endDayOffset: true, startTimeZone: true, endTimeZone: true, icon: true, attendanceMode: true },
   }) : null;
   if (input.id && !existing) return { ok: false, error: "This stop is no longer available." };
   const icon = input.icon === undefined ? existing?.icon ?? null
@@ -503,7 +504,9 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
   const destinationGoogleMapsUrlInput = isDrive ? cleanText(input.destinationGoogleMapsUrl, 1000) : "";
   const destinationGoogleMapsUrl = destinationGoogleMapsUrlInput ? normalizeGoogleMapsUrl(destinationGoogleMapsUrlInput) : null;
   if (destinationGoogleMapsUrlInput && !destinationGoogleMapsUrl) return { ok: false, fieldErrors: { destinationGoogleMapsUrl: "Enter a valid Google Maps link." } };
-  const attendanceMode = input.attendanceMode === AttendanceMode.SELECTED ? AttendanceMode.SELECTED : AttendanceMode.FOLLOW_DAY;
+  const preserveAttendance = existing && input.attendanceMode === undefined && input.travelerIds === undefined;
+  const attendanceMode = preserveAttendance ? existing.attendanceMode
+    : input.attendanceMode === AttendanceMode.SELECTED ? AttendanceMode.SELECTED : AttendanceMode.FOLLOW_DAY;
   const travelerIds = attendanceMode === AttendanceMode.SELECTED ? await validTravelerIds(tripId, cleanIds(input.travelerIds), tx) : [];
   const max = await db.$queryRaw<Array<{ max: number | null }>>`SELECT GREATEST((SELECT MAX("position") FROM "ItineraryItem" WHERE "dayId" = ${input.dayId}), (SELECT MAX("position") FROM "BookingDay" WHERE "dayId" = ${input.dayId})) AS max`;
   const transportBookingId = category === ItemCategory.TRANSPORT ? cleanText(input.transportBookingId, 100) || null : null;
@@ -559,8 +562,10 @@ async function saveItemInTrip(tx: Prisma.TransactionClient | undefined, tripId: 
         }
       }
     }
-    await tx.itemTraveler.deleteMany({ where: { itemId: saved.id } });
-    if (travelerIds.length) await tx.itemTraveler.createMany({ data: travelerIds.map((travelerId) => ({ itemId: saved.id, travelerId })) });
+    if (!preserveAttendance) {
+      await tx.itemTraveler.deleteMany({ where: { itemId: saved.id } });
+      if (travelerIds.length) await tx.itemTraveler.createMany({ data: travelerIds.map((travelerId) => ({ itemId: saved.id, travelerId })) });
+    }
     await tx.itineraryItemLink.deleteMany({ where: { itemId: saved.id } });
     if (links.length) await tx.itineraryItemLink.createMany({ data: links.map((link, position) => ({ itemId: saved.id, ...link, position })) });
     const removed = attachments === undefined ? [] : await syncTripAttachments(tx, tripId, AttachmentOwnerType.STOP, saved.id, attachments);
@@ -844,8 +849,10 @@ async function saveBookingInTrip(tx: Prisma.TransactionClient | undefined, tripI
       ? await tx.booking.update({ where: { id: existing.id }, data })
       : await tx.booking.create({ data: { ...data, tripId } });
     await tx.moneyEntry.updateMany({ where: { bookingId: saved.id }, data: { dayId: null } });
-    await tx.bookingTraveler.deleteMany({ where: { bookingId: saved.id } });
-    if (travelerIds.length) await tx.bookingTraveler.createMany({ data: travelerIds.map((travelerId) => ({ bookingId: saved.id, travelerId })) });
+    if (input.travelerIds !== undefined) {
+      await tx.bookingTraveler.deleteMany({ where: { bookingId: saved.id } });
+      if (travelerIds.length) await tx.bookingTraveler.createMany({ data: travelerIds.map((travelerId) => ({ bookingId: saved.id, travelerId })) });
+    }
     await tx.bookingLink.deleteMany({ where: { bookingId: saved.id } });
     if (links.length) await tx.bookingLink.createMany({ data: links.map((link, position) => ({ bookingId: saved.id, ...link, position })) });
     const days = await tx.tripDay.findMany({ where: { tripId, date: { gte: start, lte: end } }, orderBy: { date: "asc" }, select: { id: true, date: true } });
@@ -1355,6 +1362,37 @@ function planRefs(value: unknown, ids: Map<string, string>, label: string) {
   return planRows(value, label).map((ref) => planRef(ref, ids, label));
 }
 
+function travelerReferenceKey(value: string) {
+  return value.trim().normalize("NFC").toLowerCase();
+}
+
+function tripPlanTravelers(ids: Map<string, string>, roster: { id: string; name: string; email: string | null }[]) {
+  const byNameOrEmail = new Map<string, Set<string>>();
+  for (const { id, name, email } of roster) {
+    for (const value of [name, email]) {
+      if (!value) continue;
+      const key = travelerReferenceKey(value);
+      const matches = byNameOrEmail.get(key) ?? new Set<string>();
+      matches.add(id);
+      byNameOrEmail.set(key, matches);
+    }
+  }
+  function resolve(value: unknown, field: string) {
+    if (typeof value !== "string" || !value.trim()) throw new PlanError(`${field} must use a traveler ID, name, or email.`);
+    const id = ids.get(value.trim());
+    if (id) return id;
+    const matches = byNameOrEmail.get(travelerReferenceKey(value));
+    if (!matches?.size) throw new PlanError(`Unknown traveler in ${field}: ${value}. Add them to travelers or use a saved traveler ID.`);
+    if (matches.size > 1) throw new PlanError(`Ambiguous traveler in ${field}: ${value}. Use a traveler ID.`);
+    return [...matches][0];
+  }
+  function list(value: unknown) {
+    if (value === "all") return roster.map(({ id }) => id);
+    return [...new Set(planRows(value, "travelers", 1000).map((ref) => resolve(ref, "travelers")))];
+  }
+  return { resolve, list };
+}
+
 function planId(row: Record<string, unknown>, ids: Map<string, string>, importingNewTrip: boolean) {
   const id = planText(row, "id");
   if (!id || importingNewTrip) return undefined;
@@ -1377,7 +1415,8 @@ const planFields: Record<string, string[]> = {
   trip: ["title", "location", "currency", "coverImageUrl", "attachments"],
   travelers: ["id", "name", "email"],
   days: ["date", "title", "route", "travelers", "order"],
-  bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "returnLocation", "returnGoogleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip"],
+  bookings: ["id", "kind", "icon", "status", "title", "vendor", "location", "googleMapsUrl", "returnLocation", "returnGoogleMapsUrl", "imageUrl", "startDate", "endDate", "startTime", "endTime", "billableDays", "notes", "travelers", "links", "attachments", "extendTrip", "rooms"],
+  rooms: ["id", "title", "startDate", "endDate", "travelers", "cost"],
   stops: ["id", "date", "title", "category", "icon", "startTime", "endTime", "endDate", "startTimeZone", "endTimeZone", "location", "googleMapsUrl", "origin", "destination", "originGoogleMapsUrl", "destinationGoogleMapsUrl", "transportMode", "transportModeOther", "driveDurationMinutes", "driveDistanceKm", "driveBufferMinutes", "notes", "imageUrl", "travelers", "links", "attachments", "transportBooking"],
   costs: ["id", "title", "amount", "perTraveler", "currency", "category", "stage", "scope", "splitMode", "followsAttendance", "travelers", "shares", "date", "stop", "booking", "paymentStatus", "payer", "payments", "attachments"],
   remove: ["costs", "stops", "bookings"],
@@ -1388,18 +1427,19 @@ function checkPlanFields(row: Record<string, unknown>, label: string) {
   if (unknown) throw new PlanError(`Unknown ${label} field: ${unknown}.`);
 }
 
-async function eachPlanRow(value: unknown, label: string, run: (row: Record<string, unknown>) => Promise<void>) {
-  const rows = planRows(value, label, label === "days" ? MAX_DAYS : 1000);
+async function eachPlanRow(value: unknown, label: string, run: (row: Record<string, unknown>, path: string) => Promise<void>, parent = "") {
+  const field = `${parent}${label}`;
+  const rows = planRows(value, field, label === "days" ? MAX_DAYS : 1000);
   const seen = new Set<string>();
   for (const [index, value] of rows.entries()) {
-    const path = `${label}[${index + 1}]`;
+    const path = `${field}[${index + 1}]`;
     try {
-      const row = planObject(value, path);
+      const row = label === "travelers" && typeof value === "string" ? { name: value } : planObject(value, path);
       checkPlanFields(row, label);
       const key = planText(row, label === "days" ? "date" : "id");
       if (key && seen.has(key)) throw new PlanError(`Duplicate entry: ${key}.`);
       if (key) seen.add(key);
-      await run(row);
+      await run(row, path);
     } catch (error) {
       if (error instanceof PlanError) throw new PlanError(`${path}: ${error.message}`);
       throw error;
@@ -1445,20 +1485,22 @@ function planHasAttachments(value: unknown) {
 export async function applyTripJson(existingTripId: string | null, source: string): Promise<ActionResult & { tripId?: string }> {
   const user = await getCurrentAccount();
   if (!user) return { ok: false, error: "Sign in with an account that can edit trips." };
-  if (typeof source !== "string" || source.length > 450_000) return { ok: false, error: "Use JSON under 450,000 characters." };
+  if (typeof source !== "string" || source.length > MAX_TRIP_PLAN_CHARS) return { ok: false, error: "Use JSON under 450,000 characters." };
   let decoded: unknown;
   try {
-    decoded = JSON.parse(source);
+    decoded = readTripPlan(source);
   } catch {
     return { ok: false, error: "Check the JSON syntax and try again." };
   }
 
   try {
     const plan = planObject(decoded, "Plan");
-    const keys = ["version", "trip", "travelers", "days", "bookings", "stops", "costs", "remove"];
-    if (plan.version !== 1 || Object.keys(plan).some((key) => !keys.includes(key))) {
-      throw new PlanError("Use version 1 and the fields shown in the exported plan.");
-    }
+    const rosterFields = ["travelers", "people", "users"].filter((field) => Object.hasOwn(plan, field));
+    const keys = ["version", "trip", ...rosterFields, "days", "bookings", "stops", "costs", "remove"];
+    if (plan.version !== 1) throw new PlanError("Use version 1 and the fields shown in the exported plan.");
+    if (rosterFields.length > 1) throw new PlanError("Use one traveler list for the trip. Combine people and users into travelers.");
+    const unknown = Object.keys(plan).find((key) => !keys.includes(key));
+    if (unknown) throw new PlanError(`Unknown plan field: ${unknown}.`);
     if (existingTripId === null && (
       planHasAttachments(plan.trip ? [plan.trip] : []) || planHasAttachments(plan.bookings) || planHasAttachments(plan.stops) || planHasAttachments(plan.costs)
     )) throw new PlanError("Uploaded files are stored separately from JSON. Create the trip first, then upload its files.");
@@ -1480,7 +1522,11 @@ export async function applyTripJson(existingTripId: string | null, source: strin
       }
       const targetTripId = tripId;
       const identityMap = (rows: { id: string }[]) => new Map(rows.map(({ id }) => [id, id]));
-      const people = identityMap(await tx.traveler.findMany({ where: { tripId: targetTripId }, select: { id: true } }));
+      const originalTravelers = await tx.traveler.findMany({
+        where: { tripId: targetTripId }, select: { id: true, name: true, email: true },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+      });
+      const people = identityMap(originalTravelers);
       const bookings = identityMap(await tx.booking.findMany({ where: { tripId: targetTripId }, select: { id: true } }));
       const stops = identityMap(await tx.itineraryItem.findMany({ where: { tripId: targetTripId }, select: { id: true } }));
       const costs = identityMap(await tx.moneyEntry.findMany({ where: { tripId: targetTripId }, select: { id: true } }));
@@ -1495,10 +1541,11 @@ export async function applyTripJson(existingTripId: string | null, source: strin
         }));
       }
 
-      await eachPlanRow(plan.travelers, "travelers", async (row) => {
+      await eachPlanRow(plan[rosterFields[0]], "travelers", async (row) => {
         const id = planId(row, people, existingTripId === null);
-        const name = cleanText(planText(row, "name"), 80);
-        const email = cleanText(planText(row, "email"), 254).toLowerCase();
+        const original = originalTravelers.find((traveler) => traveler.id === id);
+        const name = "name" in row ? cleanText(planText(row, "name"), 80) : original?.name ?? "";
+        const email = "email" in row ? cleanText(planText(row, "email"), 254).toLowerCase() : original?.email ?? "";
         if (!name || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new PlanError("Enter a traveler name and a valid email if provided.");
         if (id) {
           await tx.traveler.update({ where: { id }, data: { name, email: email || null } });
@@ -1506,6 +1553,10 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           rememberId(row, people, requireSaved(await saveTravelerInTrip(tx, targetTripId, name, email, [])).id);
         }
       });
+      const travelers = tripPlanTravelers(people, await tx.traveler.findMany({
+        where: { tripId: targetTripId }, select: { id: true, name: true, email: true },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+      }));
 
       const dayIndex = async () => new Map((await tx.tripDay.findMany({
         where: { tripId: targetTripId }, select: { id: true, date: true },
@@ -1527,15 +1578,16 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           }));
         }
         if ("travelers" in row) {
-          const ids = row.travelers === "all" ? [...new Set(people.values())] : planRefs(row.travelers, people, "traveler");
-          requireSaved(await saveAttendanceInTrip(tx, targetTripId, dayId, ids));
+          requireSaved(await saveAttendanceInTrip(tx, targetTripId, dayId, travelers.list(row.travelers)));
         }
       });
 
-      await eachPlanRow(plan.bookings, "bookings", async (row) => {
+      const roomPlans: { bookingId: string; rows: unknown; path: string }[] = [];
+      await eachPlanRow(plan.bookings, "bookings", async (row, path) => {
+        const id = planId(row, bookings, existingTripId === null);
         const kind = planEnum(row, "kind", BookingKind, "STAY");
         const result = requireSaved(await saveBookingInTrip(tx, targetTripId, {
-          id: planId(row, bookings, existingTripId === null), kind,
+          id, kind,
           icon: row.icon === undefined ? undefined : planEnum(row, "icon", BookingIconEnum, defaultBookingIcon(kind)),
           title: planText(row, "title"),
           vendor: planText(row, "vendor"), location: planText(row, "location"), googleMapsUrl: planText(row, "googleMapsUrl"), notes: planText(row, "notes"),
@@ -1544,18 +1596,20 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           startDate: planText(row, "startDate"), endDate: planText(row, "endDate"),
           startTime: planText(row, "startTime"), endTime: planText(row, "endTime"),
           billableDays: planAmount(row, "billableDays"), imageUrl: planText(row, "imageUrl"),
-          travelerIds: planRefs(row.travelers, people, "traveler"), links: planLinks(row),
+          travelerIds: id && row.travelers === undefined ? undefined : travelers.list(row.travelers), links: planLinks(row),
           attachments: planAttachments(row),
           confirmExtend: row.extendTrip === true,
         }));
         rememberId(row, bookings, result.id);
         if (result.id && row.status !== undefined) requireSaved(await setBookingStatusInTrip(tx, targetTripId, result.id, planEnum(row, "status", BookingStatus, "ACTIVE")));
+        if (result.id && row.rooms !== undefined) roomPlans.push({ bookingId: result.id, rows: row.rooms, path });
       });
 
       days = await dayIndex();
       await eachPlanRow(plan.stops, "stops", async (row) => {
+        const id = planId(row, stops, existingTripId === null);
         const result = requireSaved(await saveItemInTrip(tx, targetTripId, {
-          id: planId(row, stops, existingTripId === null), dayId: planRef(row.date, days, "trip date"),
+          id, dayId: planRef(row.date, days, "trip date"),
           title: planText(row, "title"), category: planEnum(row, "category", ItemCategory, "ACTIVITY"),
           icon: row.icon === undefined ? undefined : row.icon == null || row.icon === "DEFAULT" ? "DEFAULT" : planEnum(row, "icon", BookingIconEnum, "MAP_PIN"),
           startTime: planText(row, "startTime"), endTime: planText(row, "endTime"),
@@ -1570,8 +1624,8 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           driveDistanceKm: planOptionalNumber(row, "driveDistanceKm"),
           driveBufferMinutes: planOptionalNumber(row, "driveBufferMinutes"),
           location: planText(row, "location"), googleMapsUrl: planText(row, "googleMapsUrl"), notes: planText(row, "notes"), imageUrl: planText(row, "imageUrl"),
-          attendanceMode: row.travelers == null ? "FOLLOW_DAY" : "SELECTED",
-          travelerIds: row.travelers == null ? undefined : planRefs(row.travelers, people, "traveler"),
+          attendanceMode: id && row.travelers === undefined ? undefined : row.travelers == null ? "FOLLOW_DAY" : "SELECTED",
+          travelerIds: row.travelers == null ? undefined : travelers.list(row.travelers),
           links: planLinks(row),
           attachments: planAttachments(row),
           transportBookingId: row.transportBooking == null ? undefined : planRef(row.transportBooking, bookings, "transport booking"),
@@ -1585,9 +1639,13 @@ export async function applyTripJson(existingTripId: string | null, source: strin
         const unitPrice = planAmount(row, "perTraveler");
         if (amount && unitPrice) throw new PlanError("Use amount or perTraveler for this cost.");
         const scope = planEnum(row, "scope", CostScope, "SHARED");
-        const shares = Object.fromEntries(Object.entries(row.shares == null ? {} : planObject(row.shares, "shares")).map(([key, value]) => [
-          planRef(key, people, "traveler"), planAmount({ amount: value }, "amount"),
-        ]));
+        const shareAmounts = new Map<string, string>();
+        for (const [key, value] of Object.entries(row.shares == null ? {} : planObject(row.shares, "shares"))) {
+          const travelerId = travelers.resolve(key, "shares");
+          if (shareAmounts.has(travelerId)) throw new PlanError(`A traveler has more than one share: ${key}.`);
+          shareAmounts.set(travelerId, planAmount({ amount: value }, "amount"));
+        }
+        const shares = Object.fromEntries(shareAmounts);
         if (!amount && !unitPrice && Object.keys(shares).length) {
           let cents = 0;
           for (const share of Object.values(shares)) {
@@ -1601,7 +1659,7 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           if (planRows(row.payments, "payments", 50).length) throw new PlanError("Add a cost amount before recording payments.");
           return;
         }
-        const travelerIds = row.travelers === undefined ? Object.keys(shares) : planRefs(row.travelers, people, "traveler");
+        const travelerIds = row.travelers === undefined ? [...shareAmounts.keys()] : travelers.list(row.travelers);
         if (Object.keys(shares).some((id) => !travelerIds.includes(id))) throw new PlanError("Each share must belong to a selected traveler.");
         if (unitPrice && Object.keys(shares).length) throw new PlanError("Use perTraveler or custom shares for this cost.");
         if (unitPrice && scope !== "SHARED") throw new PlanError("Use perTraveler for a shared cost with selected travelers.");
@@ -1609,25 +1667,64 @@ export async function applyTripJson(existingTripId: string | null, source: strin
           const payment = planObject(value, "Payment");
           return {
             amount: planAmount(payment, "amount"), paidAt: planText(payment, "paidAt"), note: planText(payment, "note"),
-            payerId: payment.payer == null ? "" : planRef(payment.payer, people, "payer"),
+            payerId: payment.payer == null ? "" : travelers.resolve(payment.payer, "payments.payer"),
           };
         });
         const result = requireSaved(await saveMoneyEntryInTrip(tx, targetTripId, {
           id, title: planText(row, "title"), amount, unitPrice,
           currency: planText(row, "currency"), category: planEnum(row, "category", MoneyCategory, "OTHER"),
           stage: planEnum(row, "stage", CostStage, "ACTUAL"), scope,
-          splitMode: planEnum(row, "splitMode", CostSplitMode, Object.keys(shares).length ? "CUSTOM" : travelerIds.length || row.followsAttendance === true ? "EQUAL" : "UNASSIGNED"),
+          splitMode: planEnum(row, "splitMode", CostSplitMode, row.followsAttendance === true ? "EQUAL" : shareAmounts.size ? "CUSTOM" : travelerIds.length ? "EQUAL" : "UNASSIGNED"),
           followsContext: row.followsAttendance === true, travelerIds, shares,
           dayId: row.date == null ? undefined : planRef(row.date, days, "trip date"),
           itemId: row.stop == null ? undefined : planRef(row.stop, stops, "stop"),
           bookingId: row.booking == null ? undefined : planRef(row.booking, bookings, "booking"),
           status: planEnum(row, "paymentStatus", PaymentStatus, "UNPAID"),
-          payerId: row.payer == null ? undefined : planRef(row.payer, people, "payer"),
+          payerId: row.payer == null ? undefined : travelers.resolve(row.payer, "payer"),
           payments: JSON.stringify(payments),
           attachments: planAttachments(row),
         }));
         rememberId(row, costs, result.id);
       });
+
+      for (const { bookingId, rows, path } of roomPlans) {
+        const stay = await tx.booking.findUniqueOrThrow({
+          where: { id: bookingId }, select: { kind: true, startDate: true, endDate: true, rooms: true },
+        });
+        const roomIds = identityMap(stay.rooms);
+        await eachPlanRow(rows, "rooms", async (row) => {
+          if (stay.kind !== BookingKind.STAY) throw new PlanError("Rooms must belong to a stay.");
+          const id = planId(row, roomIds, existingTripId === null);
+          const existing = stay.rooms.find((room) => room.id === id);
+          const title = cleanText(planText(row, "title", existing?.title), 140);
+          if (!title) throw new PlanError("Add a room name.");
+          const startKey = planText(row, "startDate");
+          const endKey = planText(row, "endDate");
+          const startDate = row.startDate === undefined ? existing?.startDate ?? null : dateFromKey(startKey);
+          const endDate = row.endDate === undefined ? existing?.endDate ?? null : dateFromKey(endKey);
+          const start = startDate ?? stay.startDate;
+          const end = endDate ?? stay.endDate;
+          if ((startKey && !startDate) || (endKey && !endDate) || start < stay.startDate || end > stay.endDate || end <= start) {
+            throw new PlanError("Room dates must be within the stay and checkout must follow check-in.");
+          }
+          const guestIds = existing && row.travelers === undefined ? undefined : travelers.list(row.travelers);
+          if (guestIds && !guestIds.length) throw new PlanError("Choose at least one room guest in travelers.");
+          const costId = row.cost === undefined ? existing?.costId ?? null : row.cost === null ? null : planRef(row.cost, costs, "room cost");
+          if (costId && !await tx.moneyEntry.findFirst({
+            where: { id: costId, tripId: targetTripId, bookingId, ...(existing ? { OR: [{ room: null }, { room: { id: existing.id } }] } : { room: null }) },
+            select: { id: true },
+          })) throw new PlanError("Choose a cost linked to this stay and available for this room.");
+          const guests = guestIds?.map((travelerId) => ({ travelerId }));
+          const data = { title, startDate, endDate, costId };
+          if (existing) {
+            await tx.bookingRoom.update({ where: { id: existing.id }, data: {
+              ...data, occupants: guests && { deleteMany: {}, create: guests },
+            } });
+          } else {
+            await tx.bookingRoom.create({ data: { ...data, bookingId, occupants: { create: guests } } });
+          }
+        }, `${path}.`);
+      }
 
       if (plan.remove !== undefined) {
         const remove = planObject(plan.remove, "remove");

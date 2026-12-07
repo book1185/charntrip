@@ -22,6 +22,8 @@ export function localizeUserMessage(message: string | undefined, locale: string,
   if (range) return translate(locale, "serverErrors", "maximumTripDays", { count: range[1] });
   if (!locale.startsWith("th")) return message;
 
+  const traveler = message.match(/^(Unknown|Ambiguous) traveler in ([\w.]+): ([\s\S]+)\. (?:Add them to travelers or use a saved traveler ID|Use a traveler ID)\.$/);
+  if (traveler) return translate(locale, "serverErrors", traveler[1] === "Unknown" ? "unknownTraveler" : "ambiguousTraveler", { field: traveler[2], reference: traveler[3] });
   if (/^Unknown (.+) field:/.test(message)) return translate(locale, "serverErrors", "unknownField");
   if (/^Invalid (.+):/.test(message)) return translate(locale, "serverErrors", "invalidValue");
   if (/ must be (an object|a list|text|an amount)\.?$/.test(message)) return translate(locale, "serverErrors", "invalidDataType");

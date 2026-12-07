@@ -355,16 +355,18 @@
   .document-reading-content > :is(.document-day, .document-appendix) + :is(.document-day, .document-appendix) { margin-block-start: 8mm; }
   .document-stop { --document-marker-size: 7mm; --document-row-padding: 3mm; display: block; padding-inline-start: 10mm; }
   .document-stop > .document-marker { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+  .document-stop, .document-booking, .document-gallery, .document-cost, .document-rooms li { break-inside: avoid; }
   .document-time, .document-stop h3, .document-booking-heading { break-after: avoid; }
   .document-action { min-height: 0; margin-block-start: 1.5mm; }
-  .document-resources { margin-block-start: 2mm; }
+  .document-resources { display: block; margin-block-start: 2mm; }
+  .document-gallery + .document-resource-links { margin-block-start: var(--space-2); }
   .document-gallery { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2mm; max-width: 128mm; }
   .document-gallery[data-photo-count="1"] { grid-template-columns: minmax(0, 42mm); }
   .document-gallery[data-photo-count="2"] { grid-template-columns: repeat(2, minmax(0, 32mm)); }
   .document-gallery[data-photo-count="3"] { grid-template-columns: repeat(3, minmax(0, 30mm)); }
+  .document-stop-photo { height: auto; }
   .document-booking, .document-cost { padding-block: 3mm; }
   .document-booking:target .document-booking-heading h3 { color: inherit; }
-  .document-cost, .document-rooms li { break-inside: avoid; }
   .document-separate-days .document-day { break-before: page; }
 }
 

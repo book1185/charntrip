@@ -381,6 +381,7 @@
   .app-dialog-footer > button { flex: 1 1 auto; min-width: 0; min-height: var(--target); height: auto; padding: 8px 10px; white-space: normal; }
   .app-dialog[data-placement="center"].traveler-editor { width: 100%; }
   .traveler-contact-fields { grid-template-columns: minmax(0, 1fr); }
+  .planner-editor .booking-place-row { grid-template-columns: minmax(0, 1fr); }
   .planner-editor .app-dialog-footer > [data-variant="ghost"] { flex: 0 1 auto; padding-inline: 14px; }
 }
 @media (max-width: 380px) {
