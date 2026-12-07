@@ -555,10 +555,11 @@
   min-inline-size: var(--target);
   padding-block: var(--space-1);
 }
-.trips-library .trip-share-trigger[data-slot="button"] {
+.trips-library .trip-row > .trip-share-trigger {
   position: absolute;
-  inset-block-start: 10px;
-  inset-inline-end: 10px;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  z-index: 2;
   width: var(--target);
   height: var(--target);
   color: var(--foreground);

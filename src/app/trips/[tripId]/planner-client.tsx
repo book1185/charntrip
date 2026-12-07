@@ -30,6 +30,7 @@ import { addCalendarDays, dayOffset, formatTripRange } from "@/lib/trip-dates";
 import { stopDurationMinutes } from "@/lib/stop-timing";
 import { deleteDay, deleteMoneyEntry, deleteItem, deleteTrip, moveBooking, moveItemToDay, reorderDayEntry, saveAttendance, setBookingStatus, sortDayByTime } from "./actions";
 import { TripExport } from "@/components/trip-export";
+import type { TripShareMember } from "@/components/trip-sharing-dialog";
 import { PlanJsonEditor } from "./plan-json-editor";
 import { AiPlanner, AiPlannerButton } from "./ai-planner";
 import { PlannerBudget } from "./planner-budget";
@@ -48,6 +49,7 @@ type Props = {
   canEdit: boolean;
   canManage: boolean;
   locale: string;
+  sharing: { ownerName: string; shares: TripShareMember[] } | null;
 };
 
 type TimelineEntry =
@@ -297,7 +299,7 @@ function plannerHeaderHeight() {
   return document.querySelector('.app-header[data-page="trip"]')?.getBoundingClientRect().height ?? 0;
 }
 
-export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
+export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const routeTripId = pathname.split("/")[2];
@@ -867,7 +869,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
           </Button>}
         </div>
         <div className="trip-plan-actions" role="group" aria-label={translate(thai, "plannerClient", "tripActions")}>
-          <TripExport tripId={trip.id} canShare={canManage} thai={thai} />
+          <TripExport tripId={trip.id} tripTitle={trip.title} canShare={canManage} thai={thai} sharing={sharing} />
           {canEdit && (
             <ItineraryOptions showLabel label={translate(thai, "plannerClient", "tripOptions")} items={[
               { label: translate(thai, "plannerClient", "editTripDetails"), icon: Pencil, action: () => setEditor({ kind: "trip" }) },
@@ -926,9 +928,18 @@ export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
                   {dayTravelers.length > 0 && <ChevronDown aria-hidden="true" />}
                 </Button> : <ParticipantCount label={dayTravelerCount} heading={travelersHeading} people={dayTravelers} />}
               </div>}
-              {canEdit && <div className="day-heading-actions">
-                {selectedDayEntries.length > 0 && addStop}
-                <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
+              {(canEdit || (selectedDayEntries.length > 0 && trip.travelers.length > 1)) && <div className="day-heading-actions">
+                {canEdit && selectedDayEntries.length > 0 && addStop}
+                {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
+                  <Select value={filterId} onValueChange={setTravelerFilter}>
+                    <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
+                      {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>}
+                {canEdit && <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
                   { label: translate(thai, "plannerClient", "editDay"), icon: Pencil, action: () => setEditor({ kind: "day", dayId: selectedDay.id }) },
                   { label: translate(thai, "plannerClient", "manageTripDates"), icon: CalendarDays, action: () => setDatesOpen(true) },
                   { label: translate(thai, "plannerClient", "addDayCost"), icon: Wallet, action: () => setEditor({ kind: "money", dayId: selectedDay.id }) },
@@ -948,7 +959,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
                       () => deleteDay(trip.id, selectedDay.id),
                       translate(locale, "plannerClient", "dayDeleted"),
                     )}><Trash2 />{translate(thai, "plannerClient", "deleteDay")}</DropdownMenuItem>
-                </ItineraryOptions>
+                </ItineraryOptions>}
               </div>}
             </div>
           </div>
@@ -962,15 +973,6 @@ export function PlannerClient({ trip, canEdit, canManage, locale }: Props) {
           {trip.moneyEntries.some((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId) && (
             <div className="day-costs">{renderTimelineCosts(trip.moneyEntries.filter((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId))}</div>
           )}
-          {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
-            <Select value={filterId} onValueChange={setTravelerFilter}>
-              <SelectTrigger aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{thai ? "แผนของทุกคน" : "Everyone’s plan"}</SelectItem>
-                {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>}
           {filterId === "all" && <SplitPlanOverview day={selectedDay} travelers={trip.travelers} locale={locale}
             items={selectedDayEntries.flatMap((entry) => entry.kind === "item" ? [entry.item] : [])} />}
           {selectedDayEntries.length && !selectedDayEntries.some(matchesTraveler) ? <p className="itinerary-filter-empty">{thai ? "วันนี้ยังไม่มีแผนสำหรับคนนี้" : "No plans for this traveler on this day."}</p>

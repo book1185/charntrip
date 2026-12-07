@@ -15,18 +15,19 @@ import { useToast } from "@/components/ui/toast";
 import { translate } from "@/lib/messages";
 
 type ShareRole = "COLLABORATOR" | "VIEW_ONLY";
-type ShareMember = { userId: string; role: ShareRole; user: { name: string; email: string } };
+export type TripShareMember = { userId: string; role: ShareRole; user: { name: string; email: string } };
 
 function initials(name: string) {
   return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase();
 }
 
-export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale }: {
+export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale, inline = false }: {
   tripId: string;
   tripTitle: string;
   ownerName: string;
-  shares: ShareMember[];
+  shares: TripShareMember[];
   locale: string;
+  inline?: boolean;
 }) {
   const thai = locale === "th";
   const router = useRouter();
@@ -69,7 +70,7 @@ export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale
     }
   }
 
-  async function saveRole(member: ShareMember, nextRole: ShareRole) {
+  async function saveRole(member: TripShareMember, nextRole: ShareRole) {
     const currentRole = memberRoles[member.userId] ?? member.role;
     if (savingId || nextRole === currentRole) return;
     setMemberRoles((current) => ({ ...current, [member.userId]: nextRole }));
@@ -91,7 +92,7 @@ export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale
     }
   }
 
-  function confirmRemoval(member: ShareMember) {
+  function confirmRemoval(member: TripShareMember) {
     setConfirmation({
       title: translate(locale, "workspaceTrips", "removeAccessTitle", { name: member.user.name }),
       description: translate(thai, "workspaceTrips", "removeAccessDescription", { email: member.user.email, tripTitle }),
@@ -106,23 +107,7 @@ export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale
     });
   }
 
-  return <>
-    <Dialog open={open} onOpenChange={(value) => { if (!pending && !savingId) setOpen(value); }}>
-      <DialogTrigger asChild>
-        <Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(thai, "workspaceTrips", "share")} ${tripTitle}`}>
-          <Share2 aria-hidden="true" />
-        </Button>
-      </DialogTrigger>
-      <AppDialog className="trip-sharing-dialog" title={translate(locale, "workspaceTrips", "shareTriptitle", { tripTitle })}
-        description={translate(thai, "workspaceTrips", "shareTripDescription")}
-        closeLabel={translate(thai, "actionDialog", "close")} closeDisabled={pending || Boolean(savingId)}
-        onPointerDownCapture={(event) => { event.currentTarget.dataset.inputModality = "pointer"; }}
-        onKeyDownCapture={(event) => {
-          if (["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].includes(event.key)) {
-            event.currentTarget.dataset.inputModality = "keyboard";
-          }
-        }}>
-        <div className="app-dialog-body trip-sharing-body">
+  const accessPanel = <div className="trip-sharing-body">
           <form className="trip-share-add" onSubmit={addShare}>
             <label className="app-field trip-share-email" htmlFor={`share-email-${tripId}`}>
               <span className="sr-only">{translate(thai, "workspaceTrips", "personEmail")}</span>
@@ -141,10 +126,9 @@ export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale
             </div>
             <Button type="submit" disabled={pending || !email.trim()}>{pending ? translate(thai, "workspaceTrips", "sharingAccess") : translate(thai, "workspaceTrips", "share")}</Button>
           </form>
-          <p className="trip-share-hint">{translate(thai, "workspaceTrips", "emailAccountHint")}</p>
 
           <section className="trip-share-members" aria-labelledby={`shared-people-${tripId}`}>
-            <div className="trip-share-members-heading"><h2 id={`shared-people-${tripId}`}>{translate(thai, "workspaceTrips", "peopleWithAccess")}</h2><span>{shares.length + 1}</span></div>
+            <div className={`trip-share-members-heading${inline ? " sr-only" : ""}`}><h2 id={`shared-people-${tripId}`}>{translate(thai, "workspaceTrips", "peopleWithAccess")}</h2><span>{shares.length + 1}</span></div>
             <div className="trip-share-member-list">
               <div className="trip-share-member trip-share-owner">
                 <span className="trip-share-avatar" aria-hidden="true">{initials(ownerName) || "?"}</span>
@@ -178,12 +162,30 @@ export function TripSharingDialog({ tripId, tripTitle, ownerName, shares, locale
               })}
             </div>
           </section>
-        </div>
+        </div>;
+
+  return <>
+    {inline ? accessPanel : <Dialog open={open} onOpenChange={(value) => { if (!pending && !savingId) setOpen(value); }}>
+      <DialogTrigger asChild>
+        <Button className="trip-share-trigger" variant="ghost" size="icon" aria-label={`${translate(thai, "workspaceTrips", "share")} ${tripTitle}`}>
+          <Share2 aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
+      <AppDialog className="trip-sharing-dialog" title={translate(locale, "workspaceTrips", "shareTriptitle", { tripTitle })}
+        description={translate(thai, "workspaceTrips", "shareTripDescription")}
+        closeLabel={translate(thai, "actionDialog", "close")} closeDisabled={pending || Boolean(savingId)}
+        onPointerDownCapture={(event) => { event.currentTarget.dataset.inputModality = "pointer"; }}
+        onKeyDownCapture={(event) => {
+          if (["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].includes(event.key)) {
+            event.currentTarget.dataset.inputModality = "keyboard";
+          }
+        }}>
+        <div className="app-dialog-body">{accessPanel}</div>
         <div className="app-dialog-footer trip-sharing-footer">
           <DialogClose asChild><Button variant="outline" type="button">{translate(thai, "actionDialog", "done")}</Button></DialogClose>
         </div>
       </AppDialog>
-    </Dialog>
+    </Dialog>}
     <ConfirmDialog confirmation={confirmation} onClose={() => setConfirmation(null)} locale={locale} />
   </>;
 }

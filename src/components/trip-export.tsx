@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { AppDialog } from "@/components/ui/app-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { TripSharingDialog, type TripShareMember } from "@/components/trip-sharing-dialog";
 
 type PublicLink = { token: string; expiresAt: string | null; includeCosts: boolean; includeAttachments: boolean };
 
@@ -28,7 +29,13 @@ function TripShareSettingsSkeleton({ label }: { label: string }) {
   </>;
 }
 
-export function TripExport({ tripId, canShare, thai }: { tripId: string; canShare: boolean; thai: boolean }) {
+export function TripExport({ tripId, tripTitle, canShare, thai, sharing }: {
+  tripId: string;
+  tripTitle: string;
+  canShare: boolean;
+  thai: boolean;
+  sharing: { ownerName: string; shares: TripShareMember[] } | null;
+}) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<PublicLink | null>(null);
   const [loading, setLoading] = useState(false);
@@ -143,6 +150,15 @@ export function TripExport({ tripId, canShare, thai }: { tripId: string; canShar
             <div className="export-options"><label><Checkbox checked={costs} onCheckedChange={value => setCosts(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeCosts")}</label><label><Checkbox checked={attachments} onCheckedChange={value => setAttachments(value === true)} disabled={pending || loading} />{translate(thai, "tripExport", "includeAttachments")}</label></div>
             </div>
           </details>
+          {canShare && sharing && <details className="task-options export-access-options">
+            <summary>
+              <span>{translate(thai, "workspaceTrips", "peopleWithAccess")}<small className="task-options-caption">{translate(thai, "workspaceTrips", "shareTripDescription")}</small></span>
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="task-options-body">
+              <TripSharingDialog inline tripId={tripId} tripTitle={tripTitle} ownerName={sharing.ownerName} shares={sharing.shares} locale={thai ? "th" : "en"} />
+            </div>
+          </details>}
           {canShare && <section className="export-link-section"><div className="export-section-heading"><Link2 /><div><h3>{translate(thai, "tripExport", "aLinkToYourItinerary")}</h3><p>{translate(thai, "tripExport", "anyoneWithTheLinkCanViewSavedChangesAppearAutomatically")}</p></div></div>
             {loading ? <TripShareSettingsSkeleton label={translate(thai, "tripExport", "loadingSettings")} /> : loadFailed ? <Button variant="outline" onClick={() => { setLoadFailed(false); setLoading(true); setLoadAttempt(current => current + 1); }}>{translate(thai, "tripExport", "retryLoadingSettings")}</Button> : <>
               <p className="export-hint">{translate(thai, "tripExport", "usesTheCostAndAttachmentOptionsAboveEmailsAndPaymentDetailsStayPrivate")}</p>
