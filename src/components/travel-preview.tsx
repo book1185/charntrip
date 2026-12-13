@@ -17,7 +17,7 @@ export function TravelPreview({ locale, showRoute = false, destination: supplied
         alt=""
         fill
         sizes={showRoute ? "(max-width: 760px) 100vw, 720px" : "(max-width: 760px) 100vw, (max-width: 1200px) 55vw, 600px"}
-        loading={showRoute ? "eager" : "lazy"}
+        loading="eager"
         fetchPriority={showRoute ? "high" : undefined}
       />
       {showRoute && <figure className="preview-itinerary">

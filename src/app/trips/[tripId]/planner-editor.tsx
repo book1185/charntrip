@@ -1,7 +1,7 @@
 "use client";
 
 import { getMessages, translate } from "@/lib/messages";
-import { cloneElement, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { BedDouble, CalendarDays, CarFront, ChevronDown, Clock, ExternalLink, Globe2, Link2, MapPin, MapPinned, Palette, Paperclip, Plus, Ticket, Trash2, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { BookingIconGlyph } from "@/components/booking-icon";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,7 +38,7 @@ type Props = {
   selectedDayId: string | null;
   canEdit: boolean;
   onClose: () => void;
-  onSaved: (dayId?: string) => void;
+  onSaved: (dayId?: string, addAnother?: boolean) => void;
 };
 
 type PaymentDraft = { amount: string; payerId: string; paidAt: string; note: string };
@@ -290,6 +290,18 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
   const paymentOptions: Readonly<Record<string, string>> = optionLabels.paymentOptions;
   const defaultCostCurrency = parseCurrency(trip.currency) ?? (locale.startsWith("th") ? "THB" : DEFAULT_TRIP_CURRENCY);
   const formId = useId();
+  const stopForm = useRef<HTMLFormElement>(null);
+  const [stopFormVersion, setStopFormVersion] = useState(0);
+  const canAddAnother = canEdit && editor?.kind === "item" && !editor.item
+    && !editor.copy && !editor.insertAfterRef && editor.draft?.category !== "TRANSPORT";
+
+  useEffect(() => {
+    if (!stopFormVersion) return;
+    const form = stopForm.current;
+    form?.closest(".app-dialog-body")?.scrollTo({ top: 0 });
+    form?.querySelector<HTMLInputElement>('input[name="title"]')?.focus({ preventScroll: true });
+  }, [stopFormVersion]);
+
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState(false);
@@ -443,7 +455,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           : editor?.kind === "booking" ? translate(locale, "plannerEditor", rental ? editor.booking ? "editRental" : "addRental" : editor.booking ? "editBooking" : "addBooking")
             : editor?.kind === "money" ? (editor.entry ? translate(locale, "plannerEditor", "editCost") : translate(locale, "plannerEditor", "addCost")) : translate(locale, "plannerEditor", "edit");
 
-  const handleResult = (result: ActionResult, dayId?: string) => {
+  const handleResult = (result: ActionResult, dayId?: string, addAnother = false) => {
     if (result.ok) {
       setPending(false);
       const successKey = editor?.kind === "trip" ? "tripSaved"
@@ -452,7 +464,8 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           : editor?.kind === "item" ? (stopCategory === "TRANSPORT" ? "travelSaved" : "stopSaved")
               : editor?.kind === "booking" ? "bookingSaved" : "costSaved";
       toast({ kind: "success", message: translate(locale, "plannerEditor", successKey) });
-      onSaved(dayId);
+      if (addAnother) setStopFormVersion((version) => version + 1);
+      onSaved(dayId, addAnother);
       return true;
     }
     setPending(false);
@@ -462,11 +475,11 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
     return false;
   };
 
-  async function saveEditor(run: () => Promise<ActionResult>, errorMessage: string, dayId?: string) {
+  async function saveEditor(run: () => Promise<ActionResult>, errorMessage: string, dayId?: string, addAnother = false) {
     setPending(true);
     setFieldErrors({});
     try {
-      handleResult(await run(), dayId);
+      handleResult(await run(), dayId, addAnother);
     } catch {
       setPending(false);
       toast({ kind: "error", message: errorMessage });
@@ -514,8 +527,10 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
 
   async function submitItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (editor?.kind !== "item") return;
+    if (editor?.kind !== "item" || pending || !canEdit) return;
     if (formHasActiveFileUpload(event.currentTarget)) { toast({ kind: "error", message: translate(locale, "plannerEditor", "waitForTheFileUploadToFinish") }); return; }
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const addAnother = canAddAnother && submitter?.getAttribute("value") === "add-another";
     const form = new FormData(event.currentTarget);
     const dayId = String(form.get("dayId") ?? editor.dayId);
     const stopId = editor.copy ? undefined : editor.item?.id;
@@ -549,7 +564,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
       attendanceMode: String(form.get("attendanceMode") ?? "FOLLOW_DAY"),
       travelerIds: form.getAll("travelerIds").map(String),
       links: String(form.get("links") ?? ""),
-    }), translate(locale, "plannerEditor", "couldNotSaveThisStopTryAgain"), dayId);
+    }), translate(locale, "plannerEditor", "couldNotSaveThisStopTryAgain"), dayId, addAnother);
   }
 
   function changeStopDay(dayId: string) {
@@ -801,7 +816,7 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
           </EditorSection>
         </form>}
 
-        {editor?.kind === "item" && <form id={formId} className="planner-form" onSubmit={submitItem}>
+        {editor?.kind === "item" && <form key={stopFormVersion} ref={stopForm} id={formId} className="planner-form" onSubmit={submitItem}>
           {editor.copy && <p className="field-hint">{translate(locale === "th", "plannerEditor", "chooseADayForTheCopyPhotosFilesAndCostsStayWithTheOriginal")}</p>}
           <Field label={translate(locale, "plannerEditor", isDrivingStop ? "driveTitle" : stopCategory === "TRANSPORT" ? "travelTitle" : "stopTitle")} error={fieldErrors.title}><FieldInput name="title" required maxLength={140} defaultValue={stop?.title ?? ""} placeholder={isDrivingStop ? translate(locale, "plannerClient", "drive") : stopCategory === "TRANSPORT" ? translate(locale, "plannerEditor", "travelNameExample") : translate(locale, "plannerEditor", "fushimiInariShrine")} disabled={!canEdit} /></Field>
           {isDrivingStop && <datalist id={`${formId}-trip-places`}>{tripPlaces.map((place) => <option key={place} value={place} />)}</datalist>}
@@ -1155,6 +1170,9 @@ export function PlannerEditor({ trip, locale, editor, selectedDayId, canEdit, on
         <div className="app-dialog-footer">
           <DialogClose asChild><Button type="button" variant="ghost" disabled={pending || uploadingFiles}>{translate(locale, "plannerEditor", "cancel")}</Button></DialogClose>
           <Button type="submit" form={formId} disabled={pending || uploadingFiles || !canEdit}>{pending ? translate(locale, "plannerEditor", "saving") : uploadingFiles ? translate(locale, "plannerEditor", "uploading") : saveLabel}</Button>
+          {canAddAnother && <Button type="submit" form={formId} value="add-another" variant="outline" disabled={pending || uploadingFiles}>
+            {translate(locale, "plannerEditor", "saveAndAddAnother")}
+          </Button>}
         </div>
       )}
     </AppDialog>

@@ -6,7 +6,7 @@ Read this guide before changing any user-facing route. Charntrip is a shared tri
 
 Charntrip's mark is a C shaped route with a hollow departure point and a solid arrival point. Pair it with the lowercase wordmark that accents “trip” in burnt orange. Use [the shared artwork](src/app/icon.svg) in the header, document toolbar, browser icon, and loading placeholders. Keep the softly rounded burnt-orange tile. The mark is the product signature; avoid adding extra compass, pin, or route decoration beside it.
 
-Use the established burnt orange `#c3441f` with warm limestone `#faf9f6`, porcelain `#ffffff`, ink `#292a25`, and sage `#e8eee7`. Keep the landing photo and its sample route as the first travel scene. Use Geist for English and the wordmark, and Kanit for Thai.
+Use the established burnt orange `#c3441f` with warm limestone `#faf9f6`, porcelain `#ffffff`, ink `#292a25`, and sage `#e8eee7`. Add deep evergreen `#355345` as a supporting focus color for the current trip and featured library item; orange remains the action and route color. Keep the landing photo and its sample route as the first travel scene. Use Geist for English and the wordmark, and Kanit for Thai.
 
 ## Visual design
 
@@ -24,6 +24,7 @@ Keep the hierarchy quiet and deliberate. Give the active planner section a porce
 | Secondary | `#f8e9df` | Soft apricot for active surfaces and hover states |
 | Muted foreground | `#716b63` | Metadata and field hints |
 | Accent | `#e8eee7` | Sage selected states and light emphasis |
+| Evergreen | `#355345` / `#e7eee9` | Focused trip surfaces and quiet navigation emphasis |
 | Travel cues | Sage, river blue, amber, berry | Category icons and small supporting accents |
 | Border and input | `#e7e2da` / `#c9c0b5` | Warm surface dividers and form boundaries |
 | Focus | `#d35a36` | Visible keyboard focus |

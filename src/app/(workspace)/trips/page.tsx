@@ -59,7 +59,7 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
         <div className="workspace-heading trip-library-heading">
           <div className="trip-library-heading-copy">
             <h1>{copy.yourTrips}</h1>
-            {!trips.length && <p>{t.tripsIntro}</p>}
+            {trips.length > 0 && <p>{t.tripsIntro}</p>}
           </div>
           <div className="trip-library-actions"><ActionDialog
             key={newTrip ?? "list"}
@@ -97,7 +97,7 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
           /></div>
         </div>
         {trips.length ? <section aria-label={copy.yourTrips}>
-          <WorkspaceList className="trip-list" locale={locale} searchLabel={copy.findATrip} clearLabel={t.copy.workspaceSearch.clear} emptyLabel={copy.noMatchingTrips} entries={trips.map((trip) => {
+          <WorkspaceList className="trip-list" locale={locale} searchLabel={copy.findATrip} clearLabel={t.copy.workspaceSearch.clear} emptyLabel={copy.noMatchingTrips} entries={trips.map((trip, tripIndex) => {
             const dates = formatDates(trip.startsOn, trip.endsOn);
             const days = trip._count.days;
             const travelers = trip._count.travelers;
@@ -105,10 +105,11 @@ async function TripsLibrary({ searchParams }: { searchParams: Promise<{ error?: 
             const isOwner = trip.ownerId === user.id;
             const memberAccess = trip.shares.find(({ userId }) => userId === user.id);
             const hasFooter = days > 0 || travelers > 0 || !isOwner;
-            return { id: trip.id, terms: [trip.title, trip.location ?? "", isOwner ? "" : trip.owner.name], content: <article className="trip-row">
+            return { id: trip.id, terms: [trip.title, trip.location ?? "", isOwner ? "" : trip.owner.name], content: <article className={`trip-row${tripIndex === 0 ? " trip-row-featured" : ""}`}>
             <Link className="trip-row-link" href={`/trips/${trip.id}`}>
               <TripCover src={trip.coverImageUrl} itineraryDays={days} />
               <div className="trip-card-copy">
+                {tripIndex === 0 && <span className="trip-card-kicker">{translate(locale === "th", "workspaceTrips", "recentTrip")}</span>}
                 <h2>{trip.title}</h2>
                 {dates && <span className="trip-row-dates trip-detail-line">
                   <CalendarDays size={16} aria-hidden="true" />

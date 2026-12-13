@@ -1,16 +1,17 @@
 "use client";
 
 import { estimatedRentalDays, rentalEndpoints } from "@/lib/rental-booking";
-import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
+import { googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
 import { getMessages, translate } from "@/lib/messages";
 import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import {
   ArrowUp, ArrowDown, ExternalLink, BedDouble, CalendarDays, CalendarRange,
   ArrowRight, CarFront, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, FileJson, GripVertical,
-  MapPin, MessageSquareText, Pencil, Plus, Route, Ticket, Trash2, Users, Utensils, Wallet, X,
+  FileDown, MapPin, MessageSquareText, Pencil, Plus, Route, Ticket, Trash2, Users, Utensils, Wallet, X,
 } from "lucide-react";
 import { BookingIconGlyph } from "@/components/booking-icon";
+import { DriveSummary } from "@/components/drive-summary";
 import { MapLink } from "@/components/map-link";
 import { TravelerAvatarStack } from "@/components/traveler-avatar-stack";
 import { ConfirmDialog, type Confirmation } from "@/components/ui/confirm-dialog";
@@ -85,6 +86,36 @@ function ParticipantCount({ label, heading, people }: {
   </Popover>;
 }
 
+function DayPlanCheck({ items, locale, onFix }: {
+  items: Array<{ item: ItemRecord; entryIndex: number }>;
+  locale: string;
+  onFix: (item: ItemRecord, entryIndex: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  const countLabel = translate(locale, "plannerClient", items.length === 1 ? "placesToAddOne" : "placesToAddMany", { count: items.length });
+
+  return <div className="day-plan-check">
+    <span className="day-plan-check-summary"><MapPin aria-hidden="true" />{countLabel}</span>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" className="day-plan-check-trigger">{translate(locale, "plannerClient", "review")}</Button>
+      </PopoverTrigger>
+      <PopoverContent className="day-plan-check-content" align="end" aria-label={translate(locale, "plannerClient", "stopsWithoutPlace")}>
+        <h4>{translate(locale, "plannerClient", "stopsWithoutPlace")}</h4>
+        <ul>{items.map(({ item, entryIndex }) => <li key={item.id}>
+          <Button type="button" variant="ghost" className="day-plan-check-item"
+            aria-label={translate(locale, "plannerClient", "addPlaceToTitle", { title: item.title })}
+            onClick={() => { setOpen(false); onFix(item, entryIndex); }}>
+            <span className="day-plan-check-title">{item.title}</span>
+            <span className="day-plan-check-add"><Plus aria-hidden="true" />{translate(locale, "plannerClient", "addPlace")}</span>
+          </Button>
+        </li>)}</ul>
+      </PopoverContent>
+    </Popover>
+  </div>;
+}
+
 function AddPlannerItem({
   locale,
   label,
@@ -140,6 +171,10 @@ function formatDay(key: string, locale: string, options: Intl.DateTimeFormatOpti
   // ICU versions differ on whether Thai short weekdays use initials or names.
   const weekdays = getMessages(locale).copy.plannerClient.weekdaysShort;
   return formatter.formatToParts(date).map(({ type, value }) => type === "weekday" ? weekdays[date.getUTCDay()] : value).join("");
+}
+
+function deviceDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function bookingEndLabel(kind: BookingRecord["kind"], thai: boolean) {
@@ -199,8 +234,8 @@ function readDropTarget(x: number, y: number): DropTarget | null {
   return entry ? { kind: "entry", id: entry } : null;
 }
 
-function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay, visible }: {
-  days: DayRecord[]; selectedId: string | null; onSelect: (id: string) => void; onAdd: (trigger: HTMLButtonElement) => void; canEdit: boolean; locale: string; dropDay?: string; visible: boolean;
+function DayStrip({ days, selectedId, todayId, onSelect, onAdd, canEdit, locale, dropDay, visible }: {
+  days: DayRecord[]; selectedId: string | null; todayId: string | null; onSelect: (id: string) => void; onAdd: (trigger: HTMLButtonElement) => void; canEdit: boolean; locale: string; dropDay?: string; visible: boolean;
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const thai = locale === "th";
@@ -218,13 +253,18 @@ function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay,
   const currentDate = formatDay(days[index].date, locale, { weekday: "long", month: "short", day: "numeric" });
   const compactDate = formatDay(days[index].date, locale, { weekday: "short", month: "short", day: "numeric" });
   const jumpLabel = translate(thai, "plannerClient", "chooseDay");
+  const todayLabel = translate(thai, "plannerClient", "today");
   return <div className="day-strip-wrap" data-short-trip={days.length <= 3 || undefined} data-single-day={days.length === 1 || undefined}>
     <div ref={strip} className="day-strip" role="group" aria-label={translate(thai, "plannerClient", "tripDays")}>
       {days.map((day, index) => {
         const date = formatDay(day.date, locale, { month: "short", day: "numeric" });
         const dayLabel = translate(thai, "plannerClient", "dayIndex1", { "index1": index + 1 });
-        return <button className={`day-tab${day.id === selectedId ? " is-selected" : ""}`} type="button" aria-label={`${dayLabel}, ${date}`} aria-pressed={day.id === selectedId} data-drop-day={day.id} data-drag-over={dropDay === day.id || undefined} key={day.id} onClick={() => onSelect(day.id)}>
-          <span className="day-tab-copy"><span>{dayLabel}</span><strong>{date}</strong></span>
+        const isToday = day.id === todayId;
+        return <button className={`day-tab${day.id === selectedId ? " is-selected" : ""}`} type="button"
+          aria-label={`${dayLabel}, ${date}${isToday ? `, ${todayLabel}` : ""}`} aria-current={isToday ? "date" : undefined}
+          aria-pressed={day.id === selectedId} data-drop-day={day.id} data-drag-over={dropDay === day.id || undefined}
+          data-today={isToday || undefined} key={day.id} onClick={() => onSelect(day.id)}>
+          <span className="day-tab-copy"><span className="day-tab-labels"><span>{dayLabel}</span>{isToday && <span className="day-tab-today">{todayLabel}</span>}</span><strong>{date}</strong></span>
         </button>;
       })}
     </div>
@@ -233,21 +273,25 @@ function DayStrip({ days, selectedId, onSelect, onAdd, canEdit, locale, dropDay,
         <Button variant="ghost" size="icon" className="day-step" type="button" aria-label={translate(thai, "plannerClient", "previousDay")}
           disabled={index === 0} onClick={() => onSelect(days[index - 1].id)}><ChevronLeft aria-hidden="true" /></Button>
         <Select value={selectedId ?? undefined} onValueChange={onSelect}>
-        <SelectTrigger className="day-jump-trigger" aria-label={`${jumpLabel}: ${currentDate}`} title={jumpLabel}>
+        <SelectTrigger className="day-jump-trigger" aria-label={`${jumpLabel}: ${currentDate}${selectedId === todayId ? `, ${todayLabel}` : ""}`} title={jumpLabel}>
           <CalendarDays className="day-jump-icon" size={18} aria-hidden="true" />
           <span className="day-jump-label">{compactDate}</span>
+          {selectedId === todayId && <span className="day-jump-today">{todayLabel}</span>}
         </SelectTrigger>
         <SelectContent className="day-jump-content" fitContent>
           {days.map((day, index) => <SelectItem key={day.id} value={day.id}>
             <span className="day-jump-option">
               <strong>{translate(thai, "plannerClient", "dayIndex1", { "index1": index + 1 })}</strong>
               <span>{formatDay(day.date, locale)}{day.title && ` · ${day.title}`}</span>
+              {day.id === todayId && <small className="day-jump-today">{todayLabel}</small>}
             </span>
           </SelectItem>)}
         </SelectContent>
         </Select>
         <Button variant="ghost" size="icon" className="day-step" type="button" aria-label={translate(thai, "plannerClient", "nextDay")}
           disabled={index === days.length - 1} onClick={() => onSelect(days[index + 1].id)}><ChevronRight aria-hidden="true" /></Button>
+        {todayId && selectedId !== todayId && <Button type="button" variant="ghost" size="sm" className="day-today-shortcut"
+          onClick={() => onSelect(todayId)}>{todayLabel}</Button>}
       </>}
       {canEdit && <Button variant="ghost" className="day-add-tab" type="button"
         onClick={(event) => onAdd(event.currentTarget)}>
@@ -312,6 +356,10 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   const tabScrollOffsets = useRef<Partial<Record<PlannerTab, number>>>({});
   const pendingTabOffset = useRef<number | null>(null);
   const [requestedDayId, setSelectedDayId] = useState<string | null>(trip.days[0]?.id ?? null);
+  const [todayDayId, setTodayDayId] = useState<string | null>(null);
+  const initializedTripId = useRef<string | null>(null);
+  const previousTodayDayId = useRef<string | null>(null);
+  const followToday = useRef(true);
   const [travelerFilter, setTravelerFilter] = useState("all");
   const [sourceTarget, setSourceTarget] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -333,6 +381,29 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   const [moveStopDraft, setMoveStopDraft] = useState<{ item: ItemRecord; destination: string } | null>(null);
   const timelineSaving = useRef(false);
   const toast = useToast();
+
+  useEffect(() => {
+    function syncToday() {
+      const todayDate = deviceDateKey(new Date());
+      const today = trip.days.find(({ date }) => date === todayDate);
+      const nextTodayId = today?.id ?? null;
+      setTodayDayId(nextTodayId);
+
+      if (initializedTripId.current !== trip.id) {
+        initializedTripId.current = trip.id;
+        followToday.current = true;
+        setSelectedDayId(today?.id ?? trip.days[0]?.id ?? null);
+      } else if (previousTodayDayId.current !== nextTodayId && nextTodayId && followToday.current) {
+        setSelectedDayId(nextTodayId);
+      }
+
+      previousTodayDayId.current = nextTodayId;
+    }
+
+    syncToday();
+    const timer = window.setInterval(syncToday, 60_000);
+    return () => window.clearInterval(timer);
+  }, [trip.id, trip.days]);
 
   useEffect(() => () => {
     if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
@@ -383,6 +454,12 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
       selectedDay.date >= (room.startDate ?? entry.booking.startDate) &&
       selectedDay.date <= (room.endDate ?? entry.booking.endDate)));
   };
+  const placesToAdd = selectedDayEntries.flatMap((entry, entryIndex) =>
+    entry.kind === "item" && entry.item.category !== "TRANSPORT" && matchesTraveler(entry)
+      && !entry.item.location?.trim() && !entry.item.googleMapsUrl?.trim()
+      ? [{ item: entry.item, entryIndex }]
+      : [],
+  );
 
   function usesBottomTabs() {
     return tabsList.current && getComputedStyle(tabsList.current).position === "fixed";
@@ -406,6 +483,7 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
   }
 
   function selectDay(dayId: string | null) {
+    followToday.current = dayId === todayDayId;
     startTransition(() => setSelectedDayId(dayId));
   }
 
@@ -523,14 +601,16 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     };
   }
 
-  function editItemAtEntry(item: ItemRecord, entryIndex: number, day: DayRecord) {
+  function editItemAtEntry(item: ItemRecord, entryIndex: number, day: DayRecord, trigger?: HTMLButtonElement) {
     const isDrive = item.category === "TRANSPORT" && item.transportMode === "CAR";
-    setEditor({
+    const nextEditor: EditorState = {
       kind: "item",
       dayId: item.dayId,
       item,
       driveArrivalTarget: isDrive ? driveArrivalTargetAfter(entryIndex, day) : undefined,
-    });
+    };
+    if (trigger) openEditor(trigger, nextEditor);
+    else setEditor(nextEditor);
   }
 
   function travelEditor(dayId: string, origin: string, destination: string, insertAfterRef?: string, driveArrivalTarget?: { time: string; title: string; dayOffset: number; timeZone: string | null }): EditorState {
@@ -607,9 +687,9 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
     setSourceTarget(stopDay ? `planner-entry-item:${entry.itemId}` : `planner-day-${day.id}`);
   }
 
-  function refreshAfterSave(dayId?: string) {
+  function refreshAfterSave(dayId?: string, addAnother = false) {
     if (dayId) selectDay(dayId);
-    setEditor(null);
+    setEditor(addAnother && dayId ? { kind: "item", dayId } : null);
     router.refresh();
   }
 
@@ -917,64 +997,80 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
         {canEdit && !trip.days.some(day => day.items.length || day.bookings.length) && <div className="ai-plan-invitation"><div><strong>{translate(thai, "plannerClient", "startWithAnAiDraft")}</strong><p>{translate(thai, "plannerClient", "takeAPromptToYourAiThenBringThePlanHereToMakeItYours")}</p></div><AiPlannerButton trip={trip} locale={locale} /></div>}
         {selectedDay ? <>
           <div className="day-dashboard">
-            <DayStrip days={trip.days} selectedId={selectedDayId} onSelect={selectDay} onAdd={openDates} canEdit={canEdit} locale={locale} visible={activeTab === "itinerary"} dropDay={dragPreview?.target?.kind === "day" && dragPreview.target.id !== selectedDayId ? dragPreview.target.id : undefined} />
+            <DayStrip days={trip.days} selectedId={selectedDayId} todayId={todayDayId} onSelect={selectDay} onAdd={openDates} canEdit={canEdit} locale={locale} visible={activeTab === "itinerary"} dropDay={dragPreview?.target?.kind === "day" && dragPreview.target.id !== selectedDayId ? dragPreview.target.id : undefined} />
             <div className="day-heading" id={`planner-day-${selectedDay.id}`} tabIndex={-1}
               data-single-day={trip.days.length === 1 || undefined} data-date-only={(!selectedDay.title && !selectedDay.route) || undefined}>
               <div className="day-heading-copy">
                 {selectedDay.title && <p className="day-heading-date">{formatDay(selectedDay.date, locale, { weekday: "long", month: "short", day: "numeric" })}</p>}
-                <h3 data-date-title={!selectedDay.title || undefined}>{selectedDay.title || formatDay(selectedDay.date, locale, { weekday: "long", month: "short", day: "numeric" })}</h3>
+                <h3 data-date-title={!selectedDay.title || undefined}>{selectedDay.title || formatDay(selectedDay.date, locale, { weekday: "long", month: "short", day: "numeric" })}
+                  {selectedDay.id === todayDayId && <span className="day-current-label">{translate(thai, "plannerClient", "today")}</span>}
+                </h3>
                 {selectedDay.route && <p><Route size={14} aria-hidden="true" />{selectedDay.route}</p>}
               </div>
-              {(canEdit || dayTravelers.length > 0) && <div className="day-attendees">
-                {canEdit ? <Button variant="ghost" className="day-attendance-button" type="button" onClick={(event) => openAttendance(selectedDay, event.currentTarget)}>
-                  <Users aria-hidden="true" />
-                  <span>{dayTravelers.length ? dayTravelerCount : hasTravelers ? chooseTravelersLabel : addTravelerLabel}</span>
-                  {dayTravelers.length > 0 && <ChevronDown aria-hidden="true" />}
-                </Button> : <ParticipantCount label={dayTravelerCount} heading={travelersHeading} people={dayTravelers} />}
-              </div>}
-              {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
-                <Select value={filterId} onValueChange={setTravelerFilter}>
-                  <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
-                  <SelectContent fitContent className="itinerary-traveler-options">
-                    <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
-                    {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>}
-              {canEdit && <div className="day-heading-actions">
-                {selectedDayEntries.length > 0 && addStop}
-                <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
-                  { label: translate(thai, "plannerClient", "editDay"), icon: Pencil, action: () => setEditor({ kind: "day", dayId: selectedDay.id }) },
-                  { label: translate(thai, "plannerClient", "manageTripDates"), icon: CalendarDays, action: () => setDatesOpen(true) },
-                  { label: translate(thai, "plannerClient", "addDayCost"), icon: Wallet, action: () => setEditor({ kind: "money", dayId: selectedDay.id }) },
-                ]}>
-                    <DropdownMenuItem disabled={orderSaving || selectedDayEntries.length < 2} onSelect={async () => {
-                      if (await saveTimelineChange(() => sortDayByTime(trip.id, selectedDay.id), translate(locale, "plannerClient", "couldNotSortThisDay"))) {
-                        setOrderDraft(null);
-                        toast({ kind: "success", message: translate(locale, "plannerClient", "daySortedByTime") });
-                        router.refresh();
-                      }
-                    }}><Clock3 />{translate(thai, "plannerClient", "sortByTime")}</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-destructive" onSelect={() => confirmChange(
-                      translate(locale, "plannerClient", "deleteDateConfirm", { date: formatDay(selectedDay.date, locale) }),
-                      translate(thai, "plannerClient", "thisRemovesTheDaySStopsAndTheirAttachmentsBookingsStayInBookingsAndCostsKeepTheirCurrentSharesInBudget"),
-                      translate(thai, "plannerClient", "deleteDay"),
-                      () => deleteDay(trip.id, selectedDay.id),
-                      translate(locale, "plannerClient", "dayDeleted"),
-                    )}><Trash2 />{translate(thai, "plannerClient", "deleteDay")}</DropdownMenuItem>
-                </ItineraryOptions>
-              </div>}
+              <div className="day-heading-context">
+                {(canEdit || dayTravelers.length > 0) && <div className="day-attendees">
+                  {canEdit ? <Button variant="ghost" className="day-attendance-button" type="button" onClick={(event) => openAttendance(selectedDay, event.currentTarget)}>
+                    <Users aria-hidden="true" />
+                    <span>{dayTravelers.length ? dayTravelerCount : hasTravelers ? chooseTravelersLabel : addTravelerLabel}</span>
+                    {dayTravelers.length > 0 && <ChevronDown aria-hidden="true" />}
+                  </Button> : <ParticipantCount label={dayTravelerCount} heading={travelersHeading} people={dayTravelers} />}
+                </div>}
+                {selectedDayEntries.length > 0 && trip.travelers.length > 1 && <div className="itinerary-traveler-filter">
+                  <Select value={filterId} onValueChange={setTravelerFilter}>
+                    <SelectTrigger className="itinerary-traveler-trigger" aria-label={thai ? "ดูแผนตามผู้ร่วมทริป" : "View plan by traveler"}><Users size={16} aria-hidden="true" /><SelectValue /></SelectTrigger>
+                    <SelectContent fitContent className="itinerary-traveler-options">
+                      <SelectItem value="all">{getMessages(locale).copy.plannerBudget.labels.everyone}</SelectItem>
+                      {trip.travelers.map(({ id, name }) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>}
+              </div>
+              <div className="day-heading-actions">
+                <Button asChild type="button" variant="ghost" size="sm" className="day-save-pdf"
+                  aria-label={translate(thai, "plannerClient", "saveDayAsPdf")} title={translate(thai, "plannerClient", "saveDayAsPdf")}>
+                  <a href={`/trips/${trip.id}/export?day=${encodeURIComponent(selectedDay.id)}`} target="_blank" rel="noopener noreferrer">
+                    <FileDown aria-hidden="true" /><span>{translate(thai, "plannerClient", "savePdf")}</span>
+                  </a>
+                </Button>
+                {canEdit && <>
+                  {selectedDayEntries.length > 0 && addStop}
+                  <ItineraryOptions className="day-options-trigger" label={translate(thai, "plannerClient", "dayOptions")} items={[
+                    { label: translate(thai, "plannerClient", "editDay"), icon: Pencil, action: () => setEditor({ kind: "day", dayId: selectedDay.id }) },
+                    { label: translate(thai, "plannerClient", "manageTripDates"), icon: CalendarDays, action: () => setDatesOpen(true) },
+                    { label: translate(thai, "plannerClient", "addDayCost"), icon: Wallet, action: () => setEditor({ kind: "money", dayId: selectedDay.id }) },
+                  ]}>
+                      <DropdownMenuItem disabled={orderSaving || selectedDayEntries.length < 2} onSelect={async () => {
+                        if (await saveTimelineChange(() => sortDayByTime(trip.id, selectedDay.id), translate(locale, "plannerClient", "couldNotSortThisDay"))) {
+                          setOrderDraft(null);
+                          toast({ kind: "success", message: translate(locale, "plannerClient", "daySortedByTime") });
+                          router.refresh();
+                        }
+                      }}><Clock3 />{translate(thai, "plannerClient", "sortByTime")}</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="text-destructive" onSelect={() => confirmChange(
+                        translate(locale, "plannerClient", "deleteDateConfirm", { date: formatDay(selectedDay.date, locale) }),
+                        translate(thai, "plannerClient", "thisRemovesTheDaySStopsAndTheirAttachmentsBookingsStayInBookingsAndCostsKeepTheirCurrentSharesInBudget"),
+                        translate(thai, "plannerClient", "deleteDay"),
+                        () => deleteDay(trip.id, selectedDay.id),
+                        translate(locale, "plannerClient", "dayDeleted"),
+                      )}><Trash2 />{translate(thai, "plannerClient", "deleteDay")}</DropdownMenuItem>
+                  </ItineraryOptions>
+                </>}
+              </div>
             </div>
           </div>
+          {canEdit && <DayPlanCheck items={placesToAdd} locale={locale}
+            onFix={(item, entryIndex) => editItemAtEntry(item, entryIndex, selectedDay)} />}
           {filterId === "all" && hasDriveSummary && <div className="drive-day-summary" role="note" aria-label={translate(thai, "plannerClient", "drivingForTheDay")}>
             <span className="drive-day-summary-label">
               <CarFront aria-hidden="true" />
               <strong>{translate(thai, "plannerClient", "drivingForTheDay")}</strong>
             </span>
-            {driveTotalMinutes > 0 && <span>{formatDriveDuration(driveTotalMinutes, locale)}</span>}
-            {driveTotalDistance > 0 && <span>{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(driveTotalDistance)} km</span>}
-            {driveTotalBuffer > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(driveTotalBuffer, locale) })}</small>}
+            <DriveSummary locale={locale} drive={{
+              driveDurationMinutes: driveTotalMinutes || null,
+              driveDistanceKm: driveTotalDistance || null,
+              driveBufferMinutes: driveTotalBuffer || null,
+            }} />
           </div>}
           {trip.moneyEntries.some((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId) && (
             <div className="day-costs">{renderTimelineCosts(trip.moneyEntries.filter((entry) => entry.dayId === selectedDay.id && !entry.itemId && !entry.bookingId))}</div>
@@ -1067,7 +1163,11 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
               const driveDirectionsUrl = isDrive ? item.googleMapsUrl ?? googleMapsDrivingDirectionsUrl(item.origin ?? "", item.destination ?? "") : null;
               const connectionWarning = isDrive && item ? driveConnectionWarning(item, entryIndex, selectedDay) : null;
               return <article className="timeline-entry" id={`planner-entry-${entry.ref}`} tabIndex={-1} key={entry.ref} data-entry-ref={entry.ref} data-has-time={time !== null} data-dragging={dragPreview?.ref === entry.ref || undefined} data-drop-side={dropSide}>
-                {time && <div className="timeline-time">{time}</div>}
+                {time && (canEdit && item
+                  ? <button type="button" className="timeline-time timeline-time-edit"
+                    aria-label={translate(locale, "plannerClient", "editTimeForTitle", { title })}
+                    onClick={(event) => editItemAtEntry(item, entryIndex, selectedDay, event.currentTarget)}>{time}</button>
+                  : <div className="timeline-time">{time}</div>)}
                 <span className="timeline-marker" data-category={category} aria-hidden="true">
                   {booking ? <BookingIconGlyph icon={booking.icon} size={16} /> : item?.icon ? <BookingIconGlyph icon={item.icon} size={16} /> : <Icon size={16} />}
                 </span>
@@ -1099,15 +1199,18 @@ export function PlannerClient({ trip, canEdit, canManage, locale, sharing }: Pro
                     {participantSummary && <ParticipantCount label={participantSummary} heading={isStay ? guestsHeading : travelersHeading} people={people} />}
                   </div>
                   {item?.category === "TRANSPORT" && (item.origin || item.destination || item.originGoogleMapsUrl || item.destinationGoogleMapsUrl) ? <p className="timeline-location"><Route size={14} />{(item.origin || item.originGoogleMapsUrl) && <MapLink location={item.origin ?? ""} googleMapsUrl={item.originGoogleMapsUrl} locale={locale} />}{(item.origin || item.originGoogleMapsUrl) && (item.destination || item.destinationGoogleMapsUrl) && <ArrowRight size={13} aria-hidden="true" />}{(item.destination || item.destinationGoogleMapsUrl) && <MapLink location={item.destination ?? ""} googleMapsUrl={item.destinationGoogleMapsUrl} locale={locale} />}</p> : null}
-                  {isDrive && item && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null || item.driveBufferMinutes !== null) && <div className="timeline-drive-details">
-                    {item.driveDurationMinutes !== null && <span><Clock3 aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
-                    {item.driveDistanceKm !== null && <span><Route aria-hidden="true" />{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.driveDistanceKm)} km</span>}
-                    {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <small>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</small>}
+                  {isDrive && item && <DriveSummary drive={item} locale={locale} className="timeline-drive-details">
                     {driveDirectionsUrl && <a href={driveDirectionsUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />{translate(locale, "plannerClient", "openDrivingDirections")}</a>}
+                  </DriveSummary>}
+                  {connectionWarning && <div className="drive-connection-warning">
+                    <p className="drive-connection-warning-message" role="status"><Clock3 aria-hidden="true" />{connectionWarning.type === "late"
+                      ? translate(locale, "plannerClient", "driveEstimateAfterNextStop", { minutes: connectionWarning.minutes, title: connectionWarning.title })
+                      : translate(locale, "plannerClient", "driveTightConnection", { minutes: connectionWarning.minutes, title: connectionWarning.title })}</p>
+                    {canEdit && item && <Button type="button" variant="ghost" size="sm" className="drive-connection-action"
+                      onClick={(event) => editItemAtEntry(item, entryIndex, selectedDay, event.currentTarget)}>
+                      <Pencil aria-hidden="true" />{translate(locale, "plannerClient", "adjustTime")}
+                    </Button>}
                   </div>}
-                  {connectionWarning && <p className="drive-connection-warning" role="status"><Clock3 aria-hidden="true" />{connectionWarning.type === "late"
-                    ? translate(locale, "plannerClient", "driveEstimateAfterNextStop", { minutes: connectionWarning.minutes, title: connectionWarning.title })
-                    : translate(locale, "plannerClient", "driveTightConnection", { minutes: connectionWarning.minutes, title: connectionWarning.title })}</p>}
                   {item && usesDetailedTiming(item) && <StopTimingDetails item={item} date={selectedDay.date} locale={locale} />}
                   {transport && <p className="timeline-location">
                     {transport.kind === "PASS" ? <Ticket size={14} /> : <CarFront size={14} />}

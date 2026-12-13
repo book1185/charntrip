@@ -11,6 +11,7 @@
 @import "./styles/document.css";
 @import "./styles/toast.css";
 @import "./styles/motion.css";
+@import "./styles/charntrip-v2.css";
 
 :root {
   color-scheme: light;
@@ -42,6 +43,8 @@
   --shadow-color: color-mix(in srgb, var(--foreground) 14%, transparent);
   --tone-sage: #4e7157;
   --tone-sage-soft: #e8efe8;
+  --tone-evergreen: #355345;
+  --tone-evergreen-soft: #e7eee9;
   --tone-river: #526f88;
   --tone-river-soft: #e8eef3;
   --tone-amber: #98651e;
@@ -108,6 +111,8 @@ html[lang="th"] { --app-font: var(--font-geist-sans), var(--font-kanit), sans-se
   --color-warning-soft: var(--warning-soft);
   --color-tone-sage: var(--tone-sage);
   --color-tone-sage-soft: var(--tone-sage-soft);
+  --color-tone-evergreen: var(--tone-evergreen);
+  --color-tone-evergreen-soft: var(--tone-evergreen-soft);
   --color-tone-river: var(--tone-river);
   --color-tone-river-soft: var(--tone-river-soft);
   --color-tone-amber: var(--tone-amber);

@@ -93,10 +93,17 @@ export function TripLibrarySkeleton() {
   return <div className="route-loading" aria-busy="true">
     <LoadingStatus />
     <main className="trips-content trips-library">
-      <div className="loading-library-heading"><Skeleton className="loading-title loading-title-short" /><div className="loading-library-actions"><Skeleton /><Skeleton /></div></div>
+      <div className="workspace-heading trip-library-heading loading-library-heading">
+        <div className="trip-library-heading-copy"><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-library-summary" /></div>
+        <div className="trip-library-actions loading-library-actions"><Skeleton /><Skeleton /></div>
+      </div>
       <Skeleton className="loading-workspace-search" />
       <div className="loading-trip-list">
-        {[0, 1, 2].map((row) => <div className="loading-trip-row" key={row}><Skeleton className="loading-trip-cover" /><div className="loading-trip-copy"><Skeleton className="loading-trip-title" /><Skeleton className="loading-trip-meta" /><Skeleton className="loading-trip-meta loading-trip-meta-short" /></div></div>)}
+        <div className="loading-trip-row loading-trip-featured">
+          <Skeleton className="loading-trip-cover" />
+          <div className="loading-trip-copy"><Skeleton className="loading-trip-kicker" /><Skeleton className="loading-trip-title" /><Skeleton className="loading-trip-meta" /><Skeleton className="loading-trip-meta loading-trip-meta-short" /></div>
+        </div>
+        {[0, 1].map((row) => <div className="loading-trip-row" key={row}><Skeleton className="loading-trip-cover" /><div className="loading-trip-copy"><Skeleton className="loading-trip-title" /><Skeleton className="loading-trip-meta" /><Skeleton className="loading-trip-meta loading-trip-meta-short" /></div></div>)}
       </div>
     </main>
   </div>;
@@ -113,11 +120,17 @@ export function TripPlannerContentSkeleton() {
         <Skeleton className="loading-trip-meta" />
         <div className="loading-hero-actions"><Skeleton /><Skeleton /><Skeleton /></div>
       </div>
+      <Skeleton className="loading-trip-overview-toggle" />
     </section>
     <div className="loading-planner-tabs" aria-hidden="true">{[0, 1, 2, 3].map((tab) => <div className="loading-planner-tab" key={tab}><Skeleton className="loading-planner-tab-icon" /><Skeleton className="loading-planner-tab-label" /></div>)}</div>
-    <div className="loading-day-strip" aria-hidden="true"><Skeleton /><Skeleton /><Skeleton /><Skeleton /><Skeleton /></div>
     <section className="loading-planner-content" aria-hidden="true">
-      <div className="loading-day-heading"><div><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-trip-meta" /></div><Skeleton className="loading-add-button" /></div>
+      <div className="loading-day-dashboard">
+        <div className="loading-day-strip">
+          <Skeleton className="loading-day-prev" /><Skeleton className="loading-day-current" /><Skeleton className="loading-day-next" />
+          <Skeleton className="loading-day-other" /><Skeleton className="loading-day-add" />
+        </div>
+        <div className="loading-day-heading"><div><Skeleton className="loading-title loading-title-short" /><Skeleton className="loading-trip-meta" /></div><Skeleton className="loading-add-button" /></div>
+      </div>
       {[0, 1, 2].map((row) => <div className="loading-stop-row" key={row}>
         <Skeleton className="loading-stop-time" />
         <Skeleton className="loading-stop-marker" />
@@ -134,7 +147,7 @@ export function DocumentSkeleton({ shared = false }: { shared?: boolean }) {
     <LoadingStatus />
     <div className="document-toolbar">
       {shared ? <Brand label="Charntrip" /> : <div className="document-toolbar-heading"><Skeleton className="loading-doc-back" /><Skeleton className="loading-doc-title" /></div>}
-      <div className="document-toolbar-actions"><Skeleton className="loading-doc-save" /><Skeleton className="loading-doc-options" /></div>
+      <div className="document-toolbar-actions"><Skeleton className="loading-doc-save" /><div className="document-toolbar-tools"><Skeleton className="loading-doc-options" /><Skeleton className="loading-doc-options" /></div></div>
     </div>
     <article className="trip-document">
       <header className="document-cover document-cover--photo">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { AppHeader } from "@/components/app-header";
 import { TravelPreview } from "@/components/travel-preview";
 import { SamplePlannerIllustration } from "@/components/sample-planner-illustration";
@@ -8,7 +9,8 @@ import { MotionBoundary } from "@/components/motion-boundary";
 import type { Locale, Messages } from "@/lib/locale";
 import { getRandomTravelDestination } from "@/lib/travel-destinations";
 
-export function AuthPage({ mode, configured, locale, messages: t }: { mode: "login" | "register"; configured: boolean; locale: Locale; messages: Messages }) {
+export async function AuthPage({ mode, configured, locale, messages: t }: { mode: "login" | "register"; configured: boolean; locale: Locale; messages: Messages }) {
+  await connection();
   const isRegister = mode === "register";
   const destination = getRandomTravelDestination();
 

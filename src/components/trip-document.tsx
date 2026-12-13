@@ -1,11 +1,13 @@
 import { translate } from "@/lib/messages";
-import { BedDouble, CalendarDays, CarFront, Clock3, ExternalLink, Image as ImageIcon, MapPin, Paperclip, Route, Ticket, UsersRound, Utensils, Wallet } from "lucide-react";
+import { BedDouble, CalendarDays, CarFront, ChevronRight, ExternalLink, MapPin, Paperclip, Route, Ticket, UsersRound, Utensils, Wallet } from "lucide-react";
 import type { AttachmentRecord, BookingRecord, LinkRecord, MoneyEntryRecord, TripRecord } from "@/app/trips/[tripId]/types";
+import { DocumentPhotos } from "@/components/document-photos";
+import { DriveSummary } from "@/components/drive-summary";
 import { DocumentToolbar } from "@/components/trip-document-toolbar";
 import { TravelIllustration } from "@/components/travel-illustration";
 import { rentalEndpoints } from "@/lib/rental-booking";
 import { googleMapsSearchUrl } from "@/lib/google-maps";
-import { formatDriveDuration, googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
+import { googleMapsDrivingDirectionsUrl } from "@/lib/drive-planning";
 import { isPhotoResourceUrl, resourceDisplayLabel } from "@/lib/resource-urls";
 import { TRIP_IMAGE_TYPES } from "@/lib/trip-file-types";
 import { formatAmount, stayRoomCostTitle, toCents } from "@/app/trips/[tripId]/planner-money";
@@ -43,11 +45,12 @@ function DocumentMarker({ category }: { category: string }) {
   return <span className="document-marker" data-category={category} aria-hidden="true"><Icon size={16} /></span>;
 }
 
-function Resources({ links = [], attachments = [], imageUrl = null, photoLabel = "" }: {
+function Resources({ links = [], attachments = [], imageUrl = null, photoLabel = "", thai = false }: {
   links?: LinkRecord[];
   attachments?: AttachmentRecord[];
   imageUrl?: string | null;
   photoLabel?: string;
+  thai?: boolean;
 }) {
   const resources = [
     { key: "primary-photo", url: imageUrl, label: photoLabel, photo: true, file: false, imageAttachment: false, format: null },
@@ -80,19 +83,13 @@ function Resources({ links = [], attachments = [], imageUrl = null, photoLabel =
 
   return (
     <div className="document-resources">
-      {photos.length > 0 && <div className="document-gallery" data-photo-count={photos.length}>
-        {photos.map(({ key, href, label, file, format }) => (
-          <a className="document-resource-photo" key={key} href={href} target="_blank" rel="noopener noreferrer" aria-label={label || href}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="document-stop-photo" src={href} alt="" loading="lazy" />
-            {file && <span className="document-photo-caption"><span>{label}</span><small>{format}</small></span>}
-          </a>
-        ))}
-      </div>}
+      {photos.length > 0 && <DocumentPhotos photos={photos.map(({ key, href, label }) => ({ key, href, label }))} thai={thai} />}
       {files.length > 0 && <div className="document-resource-links">
-        {files.map(({ key, href, label, file, imageAttachment, format }) => (
+        {files.map(({ key, href, label, file, imageAttachment, format }) => imageAttachment ? (
+          <DocumentPhotos key={key} thai={thai} photos={[{ key, href, label }]} attachmentFormat={format ?? "FILE"} />
+        ) : (
           <a className="inline-action-link document-action" key={key} href={href} target="_blank" rel="noopener noreferrer">
-            {file && (imageAttachment ? <ImageIcon size={14} aria-hidden="true" /> : <Paperclip size={14} aria-hidden="true" />)}
+            {file && <Paperclip size={14} aria-hidden="true" />}
             <span>{label}</span>
             {file && <small className="document-file-format">{format}</small>}
             {!file && <ExternalLink className="document-action-end" size={13} aria-hidden="true" />}
@@ -171,7 +168,6 @@ export function TripDocument({
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
   });
   const indexDateFormat = new Intl.DateTimeFormat(dateLocale, { day: "numeric", month: "short", timeZone: "UTC" });
-  const distanceFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const date = (value: string) => dateFormat.format(new Date(`${value}T12:00:00Z`));
   const dateRange = (start: string, end: string | null) => end && end !== start ? `${date(start)} – ${date(end)}` : date(start);
   const dayLabel = (index: number) => translate(thai, "tripDocument", "dayIndex1", { "index1": index + 1 });
@@ -187,26 +183,39 @@ export function TripDocument({
   }));
   const hasBookings = trip.bookings.length > 0;
   const hasCosts = trip.moneyEntries.length > 0;
-  const navigationItems = trip.days.length + Number(hasBookings) + Number(hasCosts);
+  const sections = [
+    ...trip.days.map((day, index) => ({
+      id: `day-${day.id}`,
+      title: day.title || dayLabel(index),
+      detail: date(day.date),
+    })),
+    ...(hasBookings ? [{ id: "document-bookings", title: bookingsLabel }] : []),
+    ...(hasCosts ? [{ id: "document-costs", title: costsLabel }] : []),
+  ];
+  const placesWithPhotos = [...trip.days.flatMap(day => day.items), ...trip.bookings];
+  const hasPhotos = Boolean(coverHref) || placesWithPhotos.some(({ imageUrl, links }) =>
+    Boolean(safeHref(imageUrl)) || links.some(link => Boolean(safeHref(link.url)) && isPhotoResourceUrl(link.label, link.url)),
+  );
+  const navigationItems = sections.length;
 
   return (
     <main className="trip-document-page" lang={locale}>
-      <DocumentToolbar tripId={trip.id} tripTitle={trip.title} shared={shared} thai={thai} expiresAt={expiresAt} hasDays={trip.days.length > 0} />
+      <DocumentToolbar tripId={trip.id} tripTitle={trip.title} shared={shared} thai={thai}
+        expiresAt={expiresAt} hasDays={trip.days.length > 0} sections={sections} hasPhotos={hasPhotos} />
 
       <article className="trip-document" aria-labelledby="document-title">
         <header className={`document-cover${coverHref ? " document-cover--photo" : ""}`}>
           <div className="document-cover-copy">
             <h1 id="document-title">{trip.title}</h1>
             <div className="document-meta">
-              {trip.location && <span><MapPin size={16} aria-hidden="true" />{trip.location}</span>}
+              {trip.location && <a href={googleMapsSearchUrl(trip.location)} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden="true" />{trip.location}</a>}
               {trip.startsOn && <span><CalendarDays size={16} aria-hidden="true" />{dateRange(trip.startsOn, trip.endsOn)}</span>}
               {trip.days.length > 1 && <span><Route size={16} aria-hidden="true" />{trip.days.length} {translate(thai, "tripDocument", "days")}</span>}
               {trip.travelers.length > 0 && <span><UsersRound size={16} aria-hidden="true" />{translate(locale, "tripDocument", trip.travelers.length === 1 ? "travelerCountOne" : "travelerCountMany", { count: trip.travelers.length })}</span>}
             </div>
-            <Resources attachments={trip.attachments} />
+            <Resources thai={thai} attachments={trip.attachments} />
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {coverHref && <img className="document-cover-photo" src={coverHref} alt="" />}
+          {coverHref && <DocumentPhotos cover thai={thai} photos={[{ key: "cover", href: coverHref, label: trip.title }]} />}
         </header>
 
         <div className="document-reading-layout" data-index={navigationItems > 1 || undefined}>
@@ -246,7 +255,7 @@ export function TripDocument({
               const travelers = trip.travelers.filter(row => day.travelerIds.includes(row.id)).map(row => row.name);
 
               return (
-                <section className="document-day" key={day.id} id={`day-${day.id}`} aria-labelledby={`document-day-title-${day.id}`}>
+                <section className="document-day" key={day.id} id={`day-${day.id}`} aria-labelledby={`document-day-title-${day.id}`} tabIndex={-1}>
                   <header className="document-section-heading">
                     <div className="document-section-title">
                       <h2 id={`document-day-title-${day.id}`}>{day.title || dayLabel(index)}</h2>
@@ -294,8 +303,8 @@ export function TripDocument({
                                     <span>{translate(thai, "tripDocument", "viewBooking")}</span>
                                   </a>
                                 </div>
-                                {showDetails && <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
-                                  photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />}
+                                {showDetails && <Resources thai={thai} imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
+                                  photoLabel={booking.title} />}
                               </div>
                             </li>
                           );
@@ -319,31 +328,32 @@ export function TripDocument({
                                 </div>}
                               </div>
                               {route && <p className="document-route">{route}</p>}
-                              {isDrive && (item.driveDurationMinutes !== null || item.driveDistanceKm !== null) && <p className="document-route document-drive-summary">
-                                {item.driveDurationMinutes !== null && <span><Clock3 size={13} aria-hidden="true" />{formatDriveDuration(item.driveDurationMinutes, locale)}</span>}
-                                {item.driveDistanceKm !== null && <span><Route size={13} aria-hidden="true" />{distanceFormat.format(item.driveDistanceKm)} km</span>}
-                                {item.driveBufferMinutes !== null && item.driveBufferMinutes > 0 && <span>{translate(locale, "plannerClient", "extraTimeTotal", { duration: formatDriveDuration(item.driveBufferMinutes, locale) })}</span>}
-                              </p>}
+                              {isDrive && <DriveSummary drive={item} locale={locale} className="document-route" />}
                               {directionsUrl && <a className="inline-action-link document-action" href={directionsUrl} target="_blank" rel="noopener noreferrer">
                                 <CarFront size={14} aria-hidden="true" /><span>{translate(locale, "plannerClient", "openDrivingDirections")}</span><ExternalLink className="document-action-end" size={13} aria-hidden="true" />
                               </a>}
                               {(!isDrive || !directionsUrl) && <MapAction location={item.location} url={item.googleMapsUrl} />}
                               <CostRows costs={trip.moneyEntries.filter(cost => cost.itemId === item.id).map(cost => ({ cost }))} locale={locale} />
                               {item.notes && <p className="document-notes">{item.notes}</p>}
-                              <Resources imageUrl={item.imageUrl} links={item.links} attachments={item.attachments}
-                                photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: item.title })} />
+                              <Resources thai={thai} imageUrl={item.imageUrl} links={item.links} attachments={item.attachments}
+                                photoLabel={item.title} />
                             </div>
                           </li>
                         );
                       })}
                     </ol>
                   )}
+                  {trip.days[index + 1] && <a className="document-next-day" href={`#day-${trip.days[index + 1].id}`}>
+                    <span><small>{translate(thai, "plannerClient", "nextDay")}</small>
+                      <strong>{trip.days[index + 1].title || dayLabel(index + 1)}</strong></span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </a>}
                 </section>
               );
             })}
 
             {hasBookings && (
-              <section className="document-appendix" id="document-bookings" aria-labelledby="document-bookings-title">
+              <section className="document-appendix" id="document-bookings" aria-labelledby="document-bookings-title" tabIndex={-1}>
                 <header className="document-section-heading"><h2 id="document-bookings-title">{bookingsLabel}</h2></header>
                 {[...bookingsById.values()].map(({ booking, costs, rooms }) => {
                   const rentalPlaces = booking.kind === "RENTAL" ? rentalEndpoints(booking) : null;
@@ -391,8 +401,8 @@ export function TripDocument({
                           <CostRows costs={otherCosts.map(cost => ({ cost }))} locale={locale} />
                         </div>}
                         {booking.notes && <p className="document-notes">{booking.notes}</p>}
-                        <Resources imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
-                          photoLabel={translate(thai, "tripDocument", "openPhotoForItemtitle", { itemTitle: booking.title })} />
+                        <Resources thai={thai} imageUrl={booking.imageUrl} links={booking.links} attachments={booking.attachments}
+                          photoLabel={booking.title} />
                       </div>
                     </section>
                   );
@@ -401,7 +411,7 @@ export function TripDocument({
             )}
 
             {hasCosts && (
-              <section className="document-appendix" id="document-costs" aria-labelledby="document-costs-title">
+              <section className="document-appendix" id="document-costs" aria-labelledby="document-costs-title" tabIndex={-1}>
                 <header className="document-section-heading"><h2 id="document-costs-title">{costsLabel}</h2></header>
                 {trip.moneyEntries.map(cost => (
                   <div key={cost.id} className="document-cost">
@@ -409,7 +419,7 @@ export function TripDocument({
                       <h3>{cost.title}</h3>
                       <CostAmount cost={cost} locale={locale} showActual />
                     </div>
-                    <Resources attachments={cost.attachments} />
+                    <Resources thai={thai} attachments={cost.attachments} />
                   </div>
                 ))}
               </section>

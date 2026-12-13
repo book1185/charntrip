@@ -379,6 +379,7 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
     {current && <AppDialog className="timeline-photo-dialog"
       title={current.key === "cover" ? photoLabel : current.name}
       closeLabel={translate(thai, "fileAttachmentsField", "closePhoto")}
+      onPointerDownOutside={() => setActiveKey(null)}
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
           event.preventDefault();
@@ -387,16 +388,20 @@ function PhotoGallery({ photos, thai }: { photos: FileResource[]; thai: boolean 
       }}>
       <div className="app-dialog-body timeline-photo-viewer">
         <AttachedFilePreview key={current.url} src={current.url} loading="eager" fallbackLabel={unavailable} />
+        {photos.length > 1 && <>
+          <Button className="timeline-photo-step timeline-photo-step-previous" variant="outline" size="icon" type="button"
+            aria-label={previousLabel} disabled={currentIndex === 0} onClick={() => movePhoto(-1)}>
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <Button className="timeline-photo-step timeline-photo-step-next" variant="outline" size="icon" type="button"
+            aria-label={nextLabel} disabled={currentIndex === photos.length - 1} onClick={() => movePhoto(1)}>
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </>}
       </div>
       <div className="app-dialog-footer">
         {photos.length > 1 && <div className="timeline-photo-controls">
-          <Button variant="ghost" size="icon" type="button" aria-label={previousLabel} disabled={currentIndex === 0} onClick={() => movePhoto(-1)}>
-            <ChevronLeft aria-hidden="true" />
-          </Button>
           <span role="status">{currentIndex + 1} / {photos.length}</span>
-          <Button variant="ghost" size="icon" type="button" aria-label={nextLabel} disabled={currentIndex === photos.length - 1} onClick={() => movePhoto(1)}>
-            <ChevronRight aria-hidden="true" />
-          </Button>
         </div>}
         <Button variant="outline" className="timeline-photo-original" asChild>
           <a href={current.url} target="_blank" rel="noreferrer">
